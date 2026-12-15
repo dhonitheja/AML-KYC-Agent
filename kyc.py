@@ -5,6 +5,7 @@ from uuid import UUID
 from pydantic import BaseModel, Field, StringConstraints, field_validator, model_validator
 from psycopg.types.json import Jsonb
 from pipeline import copy_audit
+from keyring_local import payment_vault
 from watchlist import active, normalize
 
 Text=Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=256)]
@@ -75,8 +76,10 @@ def review(app, snapshot):
             screen(owner.identity,child)
             walk(owner.owners,child+".owners")
     walk(app.owners,"owners")
+    from media_review import screen_media
+    media = screen_media(subjects)
     return dict(application_id=str(app.application_id),kind=app.kind,mismatches=gaps,
-                screening=subjects,requires_review=bool(gaps or any(s["hits"] for s in subjects)))
+                screening=subjects,media=media,requires_review=bool(media or gaps or any(s["hits"] for s in subjects)))
 
 
 def payment_screen(db,row):
@@ -89,18 +92,32 @@ def payment_screen_batch(db,rows):
     debits=[row for row in rows if row["direction"]=="debit"]
     if not debits:
         return
+    vault = payment_vault()
+    def original(row):
+        return vault.reveal(row)["counterparty"] if vault else row["counterparty"]
+
+    def name_key(row):
+        key = normalize(original(row))
+        return vault.token("normalized", key) if vault else key
+
+    def screened(row):
+        result = screen_payment(snapshot, original(row))
+        if vault:
+            result["name"] = row["counterparty"]
+        return result
+
     snapshot=active()
     new=[]
     with db.cursor() as cur:
         cur.executemany("""INSERT INTO screened_counterparties(account,name_key,snapshot)
             VALUES (%s,%s,%s) ON CONFLICT DO NOTHING RETURNING account""",
-            [(row["account"],normalize(row["counterparty"]),snapshot.version) for row in debits],returning=True)
+            [(row["account"],name_key(row),snapshot.version) for row in debits],returning=True)
         for row in debits:  # one result set per row, in order; a repeat within the batch conflicts
             if cur.fetchone():
                 new.append(row)
             cur.nextset()
     copy_audit(db,[("kyc-screen-v1","payment.screened.v1",row["case_id"],row["id"],
-                    dict(account=row["account"],**screen_payment(snapshot,row["counterparty"]))) for row in new])
+                    dict(account=row["account"],**screened(row))) for row in new])
 
 
 def screen_payment(snapshot,name):

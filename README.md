@@ -38,7 +38,7 @@ CI runs a warm-up, then 40 independent Northstar scenarios on isolated account k
 
 Rapid pass-through alone triggers a transaction alert (65 points against the 60-point alert threshold). Screening findings are separate audit events. A name similarity hit identifies a candidate for analyst review. An agreeing or conflicting full birth date is recorded with the match. Neither the screener nor the scoring service clears, blocks, or closes a case.
 
-With Compose running, open http://localhost:8000/docs and submit a synthetic person or business to **POST /onboarding**. Use a UUID as the application ID. Provide the declared identity and at least one document's extracted fields. A person needs a birth date. A business can supply recursively nested owners. Documents are submitted as structured fields; the endpoint compares name, birth date, ID and address. It screens the applicant, document name variants, and each owner. Reusing the same ID and payload returns the original result. Changed input under that ID returns HTTP 409.
+With Compose running, open http://localhost:8000/docs, authenticate using Authorize and submit a synthetic person or business to **POST /onboarding**. Use a UUID as the application ID. Provide the declared identity and at least one document's extracted fields. A person needs a birth date. A business can supply recursively nested owners. Documents are submitted as structured fields; the endpoint compares name, birth date, ID and address. It screens the applicant, document name variants, and each owner. Reusing the same ID and payload returns the original result. Changed input under that ID returns HTTP 409.
 
 The demo and CI use fictional SDN-format entries in `watchlists/sample.xml`. Try “Cobalt Meridan Exports” to see a spelling-variant hit, or “Juniper Orchard Services” for a clean control. The stream screens an outbound counterparty on first encounter for each account and list snapshot. Results include snapshot SHA-256, entry ID, matched name or alias, similarity score and reasoning. Normalization ignores case, accents, punctuation and word order. The illustrative threshold is 88/100. Similar names alone cannot establish identity.
 
@@ -133,3 +133,142 @@ Throughput depends on the database fitting in memory and on how much history eac
 
 - [Claude Code](https://claude.com/claude-code) wrote the Phase 5 and Phase 6 changes. Its commits carry a `Co-Authored-By: Claude` trailer.
 - [CodeRabbit](https://www.coderabbit.ai) and [Codex](https://openai.com/codex) review pull requests automatically. Fixes for their findings are separate commits.
+
+## Analyst workbench
+
+Run `python preview.py` and open `analyst-preview.html` for a synthetic walkthrough with simulated review actions.
+For live synthetic traffic run `docker compose up --build -d`, then `docker compose run --rm ingest seed`.
+Open http://localhost:8000/console with a configured analyst login. Submit a fictional business
+with no owners through POST /onboarding to exercise the KYC queue.
+
+Every five seconds the console requests the newest 100 unresolved AML alerts and the oldest
+100 pending screening exceptions. Edited cards retain their original evidence until reload.
+The deterministic agents map fired rules and recorded screening evidence to suggested checks.
+Payment screening covers the first outbound screen per account, normalized name and snapshot.
+GET /console/screening and POST /console/screening require analyst authentication.
+Every disposition removes the screening item from this queue and appends one review event.
+Escalation and information requests require manual follow-up outside this prototype.
+No decision sends messages, changes onboarding, blocks payments or files reports.
+Use synthetic data only. Production use requires separate access controls, validated policies,
+operational follow-up tracking and service-level testing.
+
+### Investigate an AML alert
+
+Choose **Open investigation** on an alert. The authenticated GET /console/investigations/{transaction_id}
+reads a consistent snapshot on demand. The panel stays fixed while open. Reload the page for a fresh
+snapshot after saving any notes. Checklist progress is local and discarded on reload.
+
+The customer name comes from the linked case. There is no verified link to KYC applications.
+The 90-day lookback ends strictly before the alert transaction time. Totals cover the newest
+100 earlier transactions on that account. The panel flags truncation and compares current
+recorded outcomes for identical rule sets, counterparties, channels, amounts and directions.
+The shared-name view covers the latest 50 matching transactions on other accounts.
+Names can coincide. Neither prior closures nor shared names change alert scores.
+The SAR working draft uses a fixed template and source evidence. It is incomplete without
+analyst investigation and cannot be filed through this console.
+
+### Independent review and document comparison
+
+After rebuilding Compose, submit an AML or screening recommendation as analyst1.
+Open the console in a separate browser profile using the synthetic supervisor account
+from secrets/demo/analysts. Configure SUPERVISORS as a comma-separated list of
+authenticated users for other fixtures. An empty list disables supervisor actions.
+
+Case reviews shows up to 100 oldest open recommendations, including historical decisions.
+A supervisor can approve, return with a note, or reassign. The current owner can respond
+to a return. Original authors, current owners and prior responders cannot approve.
+Resubmission can revise the recommendation. The original remains in the audit trail.
+Approval signs off only the review. Escalations and information requests still need
+manual follow-up. GET /console/cases/{origin} returns the history even after approval.
+POST /console/cases checks the displayed version. Migration 008 prevents simultaneous
+updates from creating two successors. A stale submission returns 409.
+
+For a KYC exception, expand Compare a synthetic document. Enter labelled text such as
+
+    Name: Example Ltd
+    ID number: DEMO-001
+    Address: 1 Example Road
+
+Use Date of birth in YYYY-MM-DD form when applicable. POST /console/documents/{application_id}
+compares the supplied text against the stored applicant and returns field statuses.
+The application image uses LangGraph to run extraction, comparison and follow-up in order.
+Without LangGraph the same functions run sequentially. This is a transient comparison.
+No scan OCR, authenticity validation, automatic identity approval or document storage is performed.
+Use only synthetic data. Never deploy the demo credentials or default role mapping.
+
+### Human review gate
+
+Run `python preview.py` and open analyst-preview.html. Choose Case reviews, resubmit
+the returned case with a note, and then try approving as the simulated supervisor.
+The walkthrough runs in memory. Reload to reset. It has no authority over live cases.
+
+Live clients must authenticate for GET /alerts, GET /scores/{transaction_id} and
+POST /onboarding as well as the console. The demo uses HTTP Basic on loopback.
+GET /console/cases lists only the author's or current owner's open cases for ordinary
+analysts. Supervisors see all open reviews in this deployment. Initial queues remain
+shared. GET /console/cases/{origin} supplies an eligible supervisor a short-lived
+receipt with the source evidence. POST /console/cases approval now requires that
+evidence_receipt, confirmed=true, current version, action and a note.
+An expired receipt or server restart requires reopening evidence. A version conflict
+requires reloading the case. The signing key is process-local, so run one API worker
+for this prototype. A receipt establishes delivery and attestation, not comprehension.
+See [the pilot design](docs/bank-pilot.md) for proposed production boundaries.
+
+## Private pilot setup
+
+[Private deployment guide](docs/private-deployment.md) covers gateway authentication,
+bank-specific volumes, KYC encryption, local model restrictions, OCR and review metrics.
+Use requirements-api.txt for API development. The default Compose configuration is
+still the synthetic Basic-auth demo. Neither mode is approved for real bank data.
+
+### Payment privacy and relationship review
+
+The private stack now requires a separate payment.key before startup. See the
+[rotation and deployment instructions](docs/private-deployment.md) before using the overlay.
+Use a fresh synthetic stack for protected payment events. In the offline walkthrough,
+expand Open investigation and Account connections to compare transaction IDs.
+Case reviews highlights financial references for manual verification.
+
+### Enterprise pilot additions
+
+See sections 7 and 8 of the private deployment guide for optional AWS KMS
+wrapping, local fictional adverse-media matching, parallel transfer evidence
+and the supervisor control report. The offline preview includes a sample
+follow-up article, two related accounts and downloadable sample totals.
+
+## Windows local pilot
+
+Double-click Start-Pilot.cmd from the repository. The launcher uses a project
+virtual environment when available, otherwise the local Python 3.12 installation.
+For a fresh environment install the dependencies with
+`python -m pip install -r requirements-pilot.txt` and run `python pilot.py --open`.
+The loopback server uses port 8765. Keep its terminal open. Stop with Ctrl+C.
+If the service is already running, visit http://127.0.0.1:8765/ directly.
+
+1. As Analyst 1, run a synthetic batch. It adds three scored transfers and a
+   fictional KYC exception. Allow five seconds for the queues to refresh.
+2. Open an investigation, compare the linked credits and debit, enter a
+   recommendation and rationale, then record the decision.
+3. Switch to Supervisor and open Case reviews. Read the evidence, return the
+   case for clarification or confirm an independent review and approve.
+4. Switch back to the owner to revise a returned case. The supervisor report
+   includes completed reviews and elapsed time from submission to approval.
+
+The pilot stores synthetic state in state/pilot.sqlite3 on this computer.
+It simulates roles in the browser. Anyone with local access can switch roles.
+It does not use real bank authentication, encrypted storage, OCR, live watchlist
+downloads or external model providers. Do not enter personal or bank data.
+The original Docker application and the standalone in-memory HTML preview
+remain separate. The pilot does not represent a Kafka or PostgreSQL load test.
+
+The optional topic shown in review history uses a multinomial naive Bayes
+classifier trained on 24 synthetic examples. It abstains on weak vocabulary
+matches and never changes a risk score. No bank validation has been performed.
+
+For a paired evaluation use synthetic cases, independent adjudicated labels and
+a CSV with columns case_id,mode,seconds,expected,decision. Supply one manual and
+one assisted row per case. Use escalate or clear for both labels and decisions.
+Randomize presentation order and measure human review seconds separately from
+queue waiting. Run `python evaluate_reviews.py observations.csv` to compare
+paired median seconds saved, false positives and missed escalations. This
+analysis does not infer correctness from prior closures.

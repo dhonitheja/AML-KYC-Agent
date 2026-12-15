@@ -18,3 +18,7 @@ secrets/*
 .windsurfrules
 AGENT.md
 .github/copilot-instructions.md
+
+# Local pilot key material
+*.key
+*.pem

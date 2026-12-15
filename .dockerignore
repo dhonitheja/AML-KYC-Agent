@@ -1,0 +1,15 @@
+**
+!Dockerfile
+!llm.Dockerfile
+!*.py
+!requirements*.txt
+!console.html
+!tests/
+!tests/**
+!watchlists/
+!watchlists/sample.xml
+**/__pycache__/
+**/*.pyc
+**/.env
+**/*.pem
+**/*.key

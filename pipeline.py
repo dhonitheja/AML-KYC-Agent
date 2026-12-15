@@ -1,5 +1,6 @@
 """Phase 1 synthetic stream, idempotent consumer and database acceptance check."""
 import argparse
+from keyring_local import payment_vault
 import json
 import time
 import uuid
@@ -42,6 +43,8 @@ def produce(run, rate, count, seed=False, accounts=None):
     start = time.monotonic()
     for i in range(count):
         msg = event(run, i, datetime.now(timezone.utc), seed, accounts)
+        if vault := payment_vault():
+            msg = vault.protect(msg)
         time.sleep(max(0, start + i / rate - time.monotonic()))
         p.produce(TOPIC, key=msg["account"], value=json.dumps(msg), on_delivery=delivered)
         p.poll(0)
@@ -69,6 +72,8 @@ def record_transactions(db, items):
     from psycopg.types.json import Jsonb
     for row, _ in items:  # canonical lowercase form, as Postgres returns it; rejects a malformed id here
         row["id"] = str(uuid.UUID(row["id"]))
+        if vault := payment_vault():
+            vault.reveal(row)
     new = {r[0] if isinstance(r, tuple) else r["id"] for r in db.execute(
         """INSERT INTO transactions(id,run_id,case_id,account,counterparty,amount_cents,direction,channel,occurred_at)
            SELECT DISTINCT ON (id) id,run_id,case_id,account,counterparty,amount_cents,direction,channel,occurred_at

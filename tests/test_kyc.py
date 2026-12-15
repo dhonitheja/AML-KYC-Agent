@@ -1,3 +1,4 @@
+import base64
 import json
 import time
 import uuid
@@ -25,7 +26,8 @@ def test_clean_name():
 
 def post(data):
     req=urllib.request.Request("http://api:8000/onboarding",data=json.dumps(data).encode(),
-                               headers={"Content-Type":"application/json"})
+                               headers={"Content-Type":"application/json",
+                                        "Authorization":"Basic "+base64.b64encode(b"analyst1:synthetic-analyst-1").decode()})
     with urllib.request.urlopen(req, timeout=10) as response:
         return json.load(response)
 

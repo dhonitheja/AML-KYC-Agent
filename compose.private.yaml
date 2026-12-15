@@ -1,0 +1,45 @@
+name: aml-bank-${BANK_ID:?Set BANK_ID}
+services:
+  migrate:
+    environment:
+      AML_DEPLOYMENT: bank-${BANK_ID:?Set BANK_ID}
+  api:
+    environment:
+      AUTH_MODE: bank
+      BANK_ID: ${BANK_ID:?Set BANK_ID}
+      BANK_ISSUER: ${BANK_ISSUER:?Set BANK_ISSUER}
+      BANK_AUDIENCE: ${BANK_AUDIENCE:?Set BANK_AUDIENCE}
+      LANGSMITH_TRACING: "false"
+      LANGCHAIN_TRACING_V2: "false"
+    secrets: !override [bank_public, bank_directory, bank_key]
+    volumes: !override ["./watchlists/sample.xml:/app/watchlists/sample.xml:ro"]
+  scorer:
+    environment:
+      PAYMENT_PRIVACY: bank
+      BANK_ID: ${BANK_ID:?Set BANK_ID}
+    secrets: [payment_key]
+    volumes: !override ["./watchlists/sample.xml:/app/watchlists/sample.xml:ro"]
+  investigator:
+    networks: !override [internal]
+    environment:
+      PRIVATE_INFERENCE: "1"
+      LLM_MODE: ${PRIVATE_MODEL_MODE:-stub}
+      DATA_CLASSIFICATION: customer
+      LOCAL_LLM_URL: http://llm:11434
+      LLM_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+  ingest:
+    environment:
+      PAYMENT_PRIVACY: bank
+      BANK_ID: ${BANK_ID:?Set BANK_ID}
+    secrets: [payment_key]
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+secrets:
+  payment_key: {file: "./secrets/${BANK_ID}/payment.key"}
+  bank_public: {file: "./secrets/${BANK_ID}/gateway.pem"}
+  bank_directory: {file: "./secrets/${BANK_ID}/directory.json"}
+  bank_key: {file: "./secrets/${BANK_ID}/data.key"}
+volumes:
+  pg-data: {name: "aml-bank-${BANK_ID}-postgres"}
+  redis-data: {name: "aml-bank-${BANK_ID}-redis"}
+  kafka-data: {name: "aml-bank-${BANK_ID}-kafka"}

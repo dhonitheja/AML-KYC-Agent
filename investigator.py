@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from grounding import CHECKS, Draft, check_grounding, consistency
 from watchlist import normalize
+from private_model import check_private_model, minimize
 from llm import PROMPT_VERSION, AnthropicLLM, Failure, LocalLLM, StubLLM, complete_with_retry, is_uuid
 
 TOPIC = "alerts"
@@ -63,6 +64,7 @@ def load_model_config(env, read_key=read_secret):
         return (env.get(key) or "").strip() or None
 
     mode = get("LLM_MODE") or "stub"
+    check_private_model(env, mode)
     if mode not in MODES:
         raise SystemExit("LLM_MODE: must be stub, local or anthropic")
     classification = get("DATA_CLASSIFICATION") or "customer"
@@ -460,6 +462,8 @@ def handle(msg, db, llm, cfg):
             case_id = scored["case_id"]
     if reason:
         return _log(started, outcome, origin_key)  # logged only after txn 1 committed
+    if os.getenv("PRIVATE_INFERENCE") == "1":
+        evidence = minimize(evidence)
     prompt_sha256, result = run_model(evidence, llm, cfg.max_attempts)
     if isinstance(result, Failure):
         attempts = result.attempts

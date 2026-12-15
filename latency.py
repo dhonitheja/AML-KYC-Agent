@@ -5,7 +5,7 @@ import time
 import uuid
 
 from confluent_kafka import Consumer, Producer, TopicPartition
-from pipeline import BROKER, TOPIC, event
+from pipeline import BROKER, TOPIC, event, payment_vault
 
 
 def sample(producer, consumer, timeout):
@@ -14,9 +14,11 @@ def sample(producer, consumer, timeout):
     for i in range(3):
         row = event(run, i, None, True)
         row["account"] = account
+        if vault := payment_vault():
+            row = vault.protect(row)
         if i == 2:
             started = time.monotonic()
-        producer.produce(TOPIC,key=account,value=json.dumps(row))
+        producer.produce(TOPIC,key=row["account"],value=json.dumps(row))
     if producer.flush(10):
         raise RuntimeError("Unsent Northstar events")
     while time.monotonic()-started < timeout:

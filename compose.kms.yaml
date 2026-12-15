@@ -1,0 +1,16 @@
+services:
+  api:
+    environment:
+      RING_PROVIDER: aws
+      RING_KEY_ARN: ${KYC_KMS_ARN:?Set KYC_KMS_ARN}
+  ingest:
+    environment:
+      RING_PROVIDER: aws
+      RING_KEY_ARN: ${PAYMENT_KMS_ARN:?Set PAYMENT_KMS_ARN}
+  scorer:
+    environment:
+      RING_PROVIDER: aws
+      RING_KEY_ARN: ${PAYMENT_KMS_ARN:?Set PAYMENT_KMS_ARN}
+secrets:
+  bank_key: {file: "./secrets/${BANK_ID}/data-wrapped.key"}
+  payment_key: {file: "./secrets/${BANK_ID}/payment-wrapped.key"}
