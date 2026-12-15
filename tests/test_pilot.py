@@ -36,6 +36,32 @@ def test_persistent_decision_and_dual_review(tmp_path):
         assert db.execute("SELECT count(*) FROM history").fetchone()[0] == 2
 
 
+def test_statement_scope_and_measurement(tmp_path):
+    c = session(tmp_path / "bank.db")
+    c.post("/console/generate", json={"batch":str(uuid.uuid4())}).raise_for_status()
+    first, second = c.get("/console/queue").json()
+    tid = first["transaction_id"]
+    path = "/console/statements/" + tid
+    rows = c.get(path).json()
+    assert len(rows) == 3 and rows[-1]["id"] == tid
+    assert {r["account"] for r in rows} == {first["account"]}
+    assert first["account"] != second["account"]
+    assert c.get("/console/statements/" + str(uuid.uuid4())).status_code == 404
+    assert c.post(path, json={}).status_code == 404
+    body = dict(transaction_id=tid, disposition="escalate", rationale="Verify the incoming payments",
+                review_mode="assisted", elapsed_seconds=-1)
+    assert c.post("/console/decisions", json=body).status_code == 422
+    body["elapsed_seconds"] = 38
+    c.post("/console/decisions", json=body).raise_for_status()
+    assert c.get("/console/control-report").status_code == 403
+    c.headers["x-pilot-role"] = "supervisor"
+    stats = c.get("/console/control-report").json()["preparation"]
+    assert stats["assisted"] == {"samples":1, "median_seconds":38}
+    assert stats["manual"]["samples"] == 0
+    c.headers.clear()
+    assert c.get(path).status_code == 403
+
+
 def test_batch_replay_and_screening(tmp_path):
     path = tmp_path / "pilot.db"
     c = session(path)
@@ -69,6 +95,8 @@ def test_paired_metrics_reject_missing_observations():
     examples = [dict(case_id="sample", mode="manual", seconds=40, expected="clear", decision="escalate"),
                 dict(case_id="sample", mode="assisted", seconds=30, expected="clear", decision="clear")]
     assert compare(examples)["manual"]["false_positive_rate"] == 1
+    assert compare(examples)["manual"]["accuracy"] == 0
+    assert compare(examples)["assisted"]["accuracy"] == 1
     assert compare(examples)["median_paired_seconds_saved"] == 10
     with pytest.raises(ValueError):
         compare(examples[:1])

@@ -16,7 +16,7 @@ from case_flow import advance, allowed
 from investigation_packet import build_packet
 from media_review import screen_media
 from note_model import topic
-from pipeline import event
+from bank_gateway import normalize, synthetic_statement
 from relationship_review import note_entities
 from review_agents import aml_triage, screening_triage
 from review_gate import attest, receipt
@@ -38,15 +38,14 @@ def generate(db, batch):
     run = uuid.UUID(batch)
     history = []
     start = datetime.now(timezone.utc) - timedelta(minutes=3)
-    for i in range(3):
-        row = event(run, i, None, True)
-        row.update(account="DEMO-" + batch[:8], occurred_at=(start + timedelta(minutes=i)).isoformat())
+    statement = synthetic_statement(batch, start)
+    for i, row in enumerate(normalize(statement)):
         score = assess(row, i + 1, i + 1, history)
         db.execute("INSERT INTO payments VALUES (?,?,?,?)", (row["id"], batch, json.dumps(row), json.dumps(score)))
         if score["alert"]:
             card = dict(row, transaction_id=row["id"], alert=score, checks=aml_triage(score),
                         draft_event_id=None, skip_reason="Local rules only")
-            packet = build_packet(dict(row, customer="Northstar Trading", alert=score), history[::-1], [])
+            packet = build_packet(dict(row, customer=statement["customer"], alert=score), history[::-1], [])
             evidence = [f"{row['direction']} {row['amount_cents']} cents · {row['counterparty']}"]
             evidence.extend(json.dumps(rule) for rule in score["rules"])
             db.execute("INSERT INTO items VALUES (?,?,?,?,?)", (row["id"], "aml", json.dumps(card),
@@ -82,11 +81,14 @@ def visible(case, user):
 
 def report(db):
     dates = []
+    timings = {"manual": [], "assisted": []}
     returned = screening = approved = exceptions = overdue = 0
     cutoff = datetime.now(timezone.utc)
     rows = db.execute("SELECT data FROM reviews WHERE created>=?", ((cutoff-timedelta(days=30)).isoformat(),)).fetchall()
     for (raw,) in rows:
         case = json.loads(raw)
+        if "elapsed_seconds" in case:
+            timings[case["review_mode"]].append(case["elapsed_seconds"])
         start = datetime.fromisoformat(case["recorded_at"])
         screening += bool(case["screening_id"])
         returned += bool(case.get("returned"))
@@ -100,7 +102,9 @@ def report(db):
                 period_start=(cutoff-timedelta(days=30)).isoformat(), submitted=len(rows),
                 approved=approved, signed_off=approved, returned=returned, pending=len(rows)-approved,
                 screening=screening, aml=len(rows)-screening, pending_over_24h=overdue,
-                signoff_exceptions=exceptions, median_minutes=statistics.median(dates) if dates else None)
+                signoff_exceptions=exceptions, median_minutes=statistics.median(dates) if dates else None,
+                preparation={mode: dict(samples=len(values), median_seconds=statistics.median(values) if values else None)
+                             for mode, values in timings.items()})
 
 
 def handle(db, path, user, body):
@@ -121,6 +125,12 @@ def handle(db, path, user, body):
             row = db.execute("SELECT packet FROM items WHERE id=? AND kind='aml'", (path.split("/")[1],)).fetchone()
             if row:
                 return json.loads(row[0])
+        if path.startswith("statements/"):
+            key = str(uuid.UUID(path.removeprefix("statements/")))
+            rows = db.execute("""SELECT p.body FROM payments p WHERE batch=(
+                SELECT batch FROM payments WHERE id=?) ORDER BY p.rowid""", (key,)).fetchall()
+            if rows:
+                return [json.loads(r[0]) for r in rows]
         if path == "cases":
             cases = []
             for (raw,) in db.execute("SELECT data FROM reviews ORDER BY created"):
@@ -150,6 +160,12 @@ def handle(db, path, user, body):
                         version="1", contributors=[], rationale=rationale, disposition=choice,
                         original_disposition=choice, screening_id=None if aml else key, transaction_id=key if aml else None,
                         counterparty=json.loads(row[0]).get("counterparty"))
+            if "elapsed_seconds" in body:
+                seconds = body["elapsed_seconds"]
+                if (type(seconds) is not int or not 1 <= seconds <= 86400
+                        or body.get("review_mode") not in ("manual", "assisted")):
+                    raise HTTPException(422, "Invalid training measurement.")
+                case.update(elapsed_seconds=seconds, review_mode=body["review_mode"])
             db.execute("INSERT INTO reviews VALUES (?,?,?)", (key,case["recorded_at"],json.dumps(case)))
             db.execute("INSERT INTO history VALUES (?,1,?,?)", (key,case["recorded_at"],json.dumps(case)))
             return case
@@ -234,7 +250,7 @@ if __name__ == "__main__":
             try:
                 client.request("GET", "/")
                 response = client.getresponse()
-                if response.status == 200 and b"Aster Review" in response.read():
+                if response.status == 200 and b"AML/KYC Pilot" in response.read():
                     print("Pilot ready at http://127.0.0.1:8765/", flush=True)
                     if "--open" in sys.argv:
                         webbrowser.open("http://127.0.0.1:8765/")

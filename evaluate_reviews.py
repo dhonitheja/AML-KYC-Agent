@@ -24,7 +24,8 @@ def compare(rows):
         negatives = sum(label == "clear" for _, label, _ in arm.values())
         fp = sum(label == "clear" and decision == "escalate" for _, label, decision in arm.values())
         missed = sum(label == "escalate" and decision == "clear" for _, label, decision in arm.values())
-        result[mode] = dict(median_seconds=statistics.median(x[0] for x in arm.values()),
+        result[mode] = dict(accuracy=1 - (missed + fp) / len(arm),
+                            median_seconds=statistics.median(x[0] for x in arm.values()),
                             false_positives=fp, false_positive_rate=fp/negatives if negatives else None,
                             missed_escalations=missed)
     result["median_paired_seconds_saved"] = statistics.median(manual[k][0]-assisted[k][0] for k in manual)
