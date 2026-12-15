@@ -5,7 +5,7 @@ from fastapi import FastAPI, HTTPException
 from pipeline import DSN
 from review_agents import aml_triage, screening_triage
 
-app = FastAPI(title="Synthetic AML scoring")
+app = FastAPI(title="AML/KYC Pilot")
 
 
 @app.get("/healthz", include_in_schema=False)
