@@ -4,9 +4,10 @@ from copy import deepcopy
 
 def check_private_model(env, mode):
     if env.get("PRIVATE_INFERENCE") == "1":
-        if (mode not in {"stub", "local"} or env.get("INVESTIGATOR_EGRESS")
+        bedrock_private = mode == "bedrock" and env.get("BEDROCK_PRIVATE_ENDPOINT") == "1"
+        if ((mode not in {"stub", "local"} and not bedrock_private) or env.get("INVESTIGATOR_EGRESS")
                 or (mode == "local" and env.get("LOCAL_LLM_URL") != "http://llm:11434")):
-            raise SystemExit("Private inference requires the offline stub or the internal model")
+            raise SystemExit("Private inference requires the offline stub, internal model, or private Bedrock endpoint")
 
 
 def minimize(evidence):

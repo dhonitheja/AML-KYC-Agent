@@ -2,6 +2,7 @@ import pytest
 
 import llm
 import investigator as inv
+from private_model import check_private_model
 
 
 class FakeBedrock:
@@ -56,3 +57,9 @@ def test_bedrock_config_uses_iam_not_api_key():
     cfg = inv.load_model_config({"LLM_MODE": "bedrock", "AWS_REGION": "us-east-1",
                                  "BEDROCK_MODEL_ID": "model", "DATA_CLASSIFICATION": "customer"})
     assert cfg.llm_mode == "bedrock" and cfg.model == "model" and cfg.api_key is None
+
+
+def test_private_bedrock_requires_private_endpoint():
+    with pytest.raises(SystemExit):
+        check_private_model({"PRIVATE_INFERENCE": "1"}, "bedrock")
+    check_private_model({"PRIVATE_INFERENCE": "1", "BEDROCK_PRIVATE_ENDPOINT": "1"}, "bedrock")

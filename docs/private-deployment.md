@@ -84,6 +84,7 @@ approved region. The investigator uses the ambient AWS credential chain.
     $env:AWS_REGION = "us-east-1"
     $env:BEDROCK_MODEL_ID = "<approved-model-id>"
     $env:PRIVATE_MODEL_MODE = "bedrock"
+    $env:BEDROCK_PRIVATE_ENDPOINT = "1"
     docker compose -f compose.yaml -f compose.private.yaml up -d
 
 The investigator must reach Bedrock through an AWS PrivateLink interface endpoint
