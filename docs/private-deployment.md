@@ -73,6 +73,28 @@ Amounts, dates, transaction IDs and watchlist references remain sensitive.
 The API is separate from this inference boundary. Enforce outbound firewall rules
 for the whole deployment before any controlled pilot.
 
+### Amazon Bedrock mode
+
+For an AWS-hosted pilot, set `PRIVATE_MODEL_MODE=bedrock` and provide an IAM role to
+the investigator task (ECS task role, EKS IRSA role, or EC2 instance profile). Do not
+put AWS access keys in `.env`, Compose secrets, or the image. The role should be
+restricted to `bedrock:Converse`/`bedrock:InvokeModel` for the approved model in the
+approved region. The investigator uses the ambient AWS credential chain.
+
+    $env:AWS_REGION = "us-east-1"
+    $env:BEDROCK_MODEL_ID = "<approved-model-id>"
+    $env:PRIVATE_MODEL_MODE = "bedrock"
+    docker compose -f compose.yaml -f compose.private.yaml up -d
+
+The investigator must reach Bedrock through an AWS PrivateLink interface endpoint
+(`com.amazonaws.<region>.bedrock-runtime`) or an explicitly approved egress path.
+The default local Compose network is intentionally closed and is not sufficient for
+Bedrock until the bank supplies that VPC networking. Optional Guardrails can be
+enabled with `BEDROCK_GUARDRAIL_ID` and `BEDROCK_GUARDRAIL_VERSION`. Record the
+model ID, region, prompt hash, evidence IDs, latency, and reviewer outcome in the
+bank audit system. Start with synthetic data and validate retention, residency,
+provider terms, IAM, KMS, CloudTrail, and model-risk controls before customer data.
+
 KYC comparison accepts synthetic English labelled PNG or JPEG pages up to 3 MiB
 and six megapixels. Tesseract runs locally with a 12-second timeout. Check the
 editable output before sending it to field comparison. No identity verification

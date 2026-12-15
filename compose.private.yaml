@@ -27,6 +27,10 @@ services:
       DATA_CLASSIFICATION: customer
       LOCAL_LLM_URL: http://llm:11434
       LLM_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      AWS_REGION: ${AWS_REGION:-}
+      BEDROCK_MODEL_ID: ${BEDROCK_MODEL_ID:-}
+      BEDROCK_GUARDRAIL_ID: ${BEDROCK_GUARDRAIL_ID:-}
+      BEDROCK_GUARDRAIL_VERSION: ${BEDROCK_GUARDRAIL_VERSION:-}
   ingest:
     environment:
       PAYMENT_PRIVACY: bank

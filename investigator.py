@@ -15,13 +15,14 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from grounding import CHECKS, Draft, check_grounding, consistency
 from watchlist import normalize
 from private_model import check_private_model, minimize
-from llm import PROMPT_VERSION, AnthropicLLM, Failure, LocalLLM, StubLLM, complete_with_retry, is_uuid
+from llm import (PROMPT_VERSION, AnthropicLLM, BedrockLLM, Failure, LocalLLM, StubLLM,
+                 complete_with_retry, is_uuid)
 
 TOPIC = "alerts"
 BROKER = "kafka:9092"
 ACTOR = "investigator-v1"
 DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
-MODES = ("stub", "local", "anthropic")
+MODES = ("stub", "local", "anthropic", "bedrock")
 CLASSIFICATIONS = ("customer", "synthetic")
 REASONS = {"malformed_alert", "unknown_transaction", "not_alerted", "model_failure", "grounding_failure"}
 ORIGIN_KEYED = {"malformed_alert", "unknown_transaction", "not_alerted"}
@@ -36,6 +37,9 @@ class ModelConfig:
     model: str
     api_key: str | None = field(default=None, repr=False)
     local_url: str | None = field(default=None, repr=False)
+    aws_region: str | None = field(default=None, repr=False)
+    bedrock_guardrail_id: str | None = field(default=None, repr=False)
+    bedrock_guardrail_version: str | None = field(default=None, repr=False)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -66,12 +70,12 @@ def load_model_config(env, read_key=read_secret):
     mode = get("LLM_MODE") or "stub"
     check_private_model(env, mode)
     if mode not in MODES:
-        raise SystemExit("LLM_MODE: must be stub, local or anthropic")
+        raise SystemExit("LLM_MODE: must be stub, local, anthropic or bedrock")
     classification = get("DATA_CLASSIFICATION") or "customer"
     if classification not in CLASSIFICATIONS:
         raise SystemExit("DATA_CLASSIFICATION: must be customer or synthetic")
-    if get("INVESTIGATOR_EGRESS") and (mode != "anthropic" or classification != "synthetic"):
-        raise SystemExit("External network access requires LLM_MODE=anthropic and DATA_CLASSIFICATION=synthetic")
+    if get("INVESTIGATOR_EGRESS") and mode not in ("anthropic", "bedrock"):
+        raise SystemExit("External network access requires LLM_MODE=anthropic or bedrock")
     if mode == "anthropic" and classification != "synthetic":
         raise SystemExit("DATA_CLASSIFICATION: anthropic mode requires synthetic data")
     if mode == "anthropic":
@@ -81,6 +85,20 @@ def load_model_config(env, read_key=read_secret):
             raise SystemExit("ANTHROPIC_API_KEY_FILE: anthropic mode needs a key (or ANTHROPIC_API_KEY)")
         return ModelConfig(llm_mode=mode, data_classification=classification,
                            model=get("LLM_MODEL") or DEFAULT_ANTHROPIC_MODEL, api_key=key)
+    if mode == "bedrock":
+        region = get("AWS_REGION")
+        model = get("BEDROCK_MODEL_ID") or get("LLM_MODEL")
+        if not region:
+            raise SystemExit("AWS_REGION: required in bedrock mode")
+        if not model:
+            raise SystemExit("BEDROCK_MODEL_ID: required in bedrock mode")
+        guardrail_id = get("BEDROCK_GUARDRAIL_ID")
+        guardrail_version = get("BEDROCK_GUARDRAIL_VERSION")
+        if guardrail_id and not guardrail_version:
+            raise SystemExit("BEDROCK_GUARDRAIL_VERSION: required when BEDROCK_GUARDRAIL_ID is set")
+        return ModelConfig(llm_mode=mode, data_classification=classification, model=model,
+                           aws_region=region, bedrock_guardrail_id=guardrail_id,
+                           bedrock_guardrail_version=guardrail_version)
     if mode == "local":
         url, model = get("LOCAL_LLM_URL"), get("LLM_MODEL")
         if not url:
@@ -127,6 +145,9 @@ def make_llm(cfg):
         return AnthropicLLM(cfg.api_key, cfg.model, cfg.timeout)
     if cfg.llm_mode == "local":
         return LocalLLM(cfg.local_url, cfg.model, cfg.timeout)
+    if cfg.llm_mode == "bedrock":
+        return BedrockLLM(cfg.aws_region, cfg.model, cfg.timeout, cfg.bedrock_guardrail_id,
+                          cfg.bedrock_guardrail_version)
     return StubLLM()
 
 
