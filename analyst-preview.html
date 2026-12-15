@@ -56,10 +56,33 @@
   #incident:not(:empty) {padding:12px;background:#ffebe6}
   .alert p, .alert div {overflow-wrap:anywhere}
   @media(max-width:600px){body{padding:0 12px 30px}nav button{flex:1 1 auto;font-size:13px;padding:9px}}
+  #guide {background:white;border:1px solid var(--edge);border-radius:18px;padding:clamp(14px,3vw,28px);margin:24px 0;box-shadow:0 6px 24px #10354408}
+  #guide h1 {margin:0 0 6px}
+  #conversation {max-height:42vh;overflow:auto;overflow-wrap:anywhere}
+  #conversation p {background:#edf5f6;border-radius:12px 12px 12px 2px;max-width:78%;padding:12px 16px;margin:10px 0}
+  #conversation .question {margin-left:auto;background:#103544;color:white;border-radius:12px 12px 2px 12px;width:fit-content}
+  #guide form,#prompts {display:flex;gap:8px;margin-top:12px}
+  #prompts {flex-wrap:wrap}
+  #prompts button {background:white;color:#075e58;border:1px solid #99c4be;border-radius:20px;padding:7px 12px;font-size:14px}
+  #prompts button:hover {background:#e1efe9;color:#103544}
+  #guide input {flex:1;min-width:0;padding:12px;border:1px solid #adbdca;border-radius:9px;font-size:16px}
+  #conversation button {display:block;margin-top:10px;font-size:14px}
 </style>
 </head>
 <body>
-<header><b><span>AR</span> Aster Review</b><small>FINANCIAL CRIME OPERATIONS</small></header>
+<header><b><span>P</span> AML/KYC Pilot</b><small>FINANCIAL CRIME OPERATIONS</small></header>
+<section id="guide" hidden aria-label="Guided chat">
+  <h1>What would you like to investigate?</h1>
+  <div class="meta">Guided demo · Scripted answers · Use fictional data only</div>
+  <div id="conversation" role="log" aria-label="Conversation" tabindex="0">
+    <p>Start with an $80,500 wire. Two deposits came in before the money went out. Ask me why it was flagged, or choose another example below.</p>
+  </div>
+  <div id="prompts">
+    <button>How does this work?</button><button>Why was the wire flagged?</button>
+    <button>Explain KYC</button><button>Try supervisor review</button>
+  </div>
+  <form id="ask"><input aria-label="Ask about the demo" placeholder="Ask about the wire or KYC…" maxlength="350" required autocomplete="off"><button>Send</button></form>
+</section>
 <h1>Analyst workbench</h1>
 <div id="pilot" hidden>
 <label>Simulated role <select id="role"><option value="analyst1">Analyst 1</option><option value="analyst2">Analyst 2</option><option value="supervisor">Supervisor</option></select></label>
@@ -425,6 +448,65 @@ function card(a) {
 const aml = document.getElementById("queue"), screenQueue = document.getElementById("screening");
 const statusLine = document.getElementById("status");
 const demo = window.syntheticPreview;
+if (demo) {
+  const guide = document.getElementById("guide");
+  const log = document.getElementById("conversation");
+  const input = guide.querySelector("input");
+  const wire = demo[0][0];
+  const review = demo[2][0];
+  guide.hidden = false;
+  let topic = "aml";
+  function ask(question) {
+    const q = question.trim();
+    if (!q) return;
+    add(log, "p", q).className = "question";
+    let answer, target;
+    if (/approve|reject|close|block|submit|file a sar/i.test(q)) {
+      answer = "Chat cannot make a decision. Open Case reviews to practice the analyst and supervisor steps using fictional data.";
+      target = "review";
+    } else if (/how.*work|start|help|hello|^hi\b|what.*pilot/i.test(q)) {
+      answer = "The pilot checks transactions against rules and screens names for possible matches. An analyst checks the evidence and recommends a next step. A second reviewer can return it or sign off. Start with the alert below.";
+      target = topic = "aml";
+    } else {
+      if (/kyc|identity|screen|match/i.test(q)) topic = "screen";
+      else if (/supervisor|review|returned|ownership|resubmit/i.test(q)) topic = "review";
+      else if (/aml|wire|flag|transfer|score|amount|transaction|risk/i.test(q)) topic = "aml";
+      else if (!/next|why|evidence|check|show|explain|how much|who/i.test(q)) {
+        answer = "I can explain the sample wire, KYC screening or supervisor review. Try one of the questions below.";
+      }
+      if (!answer) {
+        target = topic;
+        if (topic === "review") {
+          answer = review.reference + " is a separate example. " + review.rationale + " Open Case reviews, read the return note, then revise the recommendation as the analyst. After resubmission, try the supervisor role.";
+        } else if (topic === "screen") {
+          answer = "KYC means Know Your Customer. For " + demo[1][0].reference + ", a name matched a news report. A later report says the inquiry closed without charges. Check both reports and confirm the identity before drawing a conclusion.";
+        } else {
+          answer = wire.case_id + " · " + money(wire.amount_cents) + " sent to " + wire.counterparty +
+            ". The rapid pass-through rule added " + wire.alert.score + " points because money moved out soon after it arrived. This alone does not establish wrongdoing. " + wire.checks.join(" ") +
+            " Evidence: " + wire.alert.rules[0].evidence.join(", ") + ".";
+        }
+      }
+    }
+    const reply = add(log, "p", answer);
+    if (target) {
+      const tab = document.getElementById(target);
+      add(reply, "button", "Open " + tab.textContent).onclick = () => {
+        tab.click();
+        tab.focus({preventScroll:true});
+        tab.scrollIntoView({block:"start"});
+      };
+    }
+    input.value = "";
+    log.scrollTop = log.scrollHeight;
+  }
+  document.getElementById("ask").onsubmit = event => {
+    event.preventDefault();
+    ask(input.value);
+  };
+  guide.querySelectorAll("#prompts button").forEach(button => {
+    button.onclick = () => ask(button.textContent);
+  });
+}
 if (window.pilotToken) {
   const role = document.getElementById("role");
   const generate = document.getElementById("generate");
