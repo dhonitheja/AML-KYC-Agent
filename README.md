@@ -1,4 +1,4 @@
-# AML/KYC Agent
+# AML/KYC Pilot
 
 A synthetic-data, real-time AML/KYC operations prototype for banks. It combines transaction monitoring, sanctions/KYC screening, investigation assistance, document comparison, and a human-review workflow while keeping final decisions with authorized analysts and supervisors.
 
