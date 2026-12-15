@@ -113,6 +113,19 @@ The prototype deliberately keeps consequential actions outside autonomous agents
 
 Read [docs/private-deployment.md](docs/private-deployment.md) before testing protected synthetic data. Read [docs/demo-runbook.md](docs/demo-runbook.md) for the end-to-end demonstration.
 
+## Amazon Bedrock mode
+
+For an AWS-hosted pilot, set \`LLM_MODE=bedrock\` and provide an IAM role to the investigator task. Do not place AWS access keys in \`.env\`, Compose secrets, or the image. The role should be restricted to the approved Bedrock model and region.
+
+\`\`\`powershell
+$env:AWS_REGION="us-east-1"
+$env:BEDROCK_MODEL_ID="<approved-model-id>"
+$env:LLM_MODE="bedrock"
+docker compose up -d
+\`\`\`
+
+The Bedrock client uses the ambient AWS credential chain and supports optional Guardrails through \`BEDROCK_GUARDRAIL_ID\` and \`BEDROCK_GUARDRAIL_VERSION\`. For bank deployments, connect through a Bedrock Runtime VPC endpoint, enable CloudTrail/KMS controls, minimize evidence sent to the model, and keep analyst/supervisor approval mandatory. Start with synthetic data and complete AWS, privacy, residency, and model-risk validation before customer data.
+
 ## Security and deployment boundaries
 
 The default Compose stack is a local synthetic demo:
