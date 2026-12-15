@@ -134,20 +134,22 @@ class BedrockLLM:
     """
 
     def __init__(self, region, model, timeout, guardrail_id=None, guardrail_version=None, client=None):
-        try:
-            import boto3
-            from botocore.config import Config as BotoConfig
-        except ImportError:
-            raise SystemExit("boto3 is required for Bedrock mode") from None
         self.region = region
         self.model = model
         self.timeout = timeout
         self.guardrail_id = guardrail_id
         self.guardrail_version = guardrail_version
-        self.client = client or boto3.client(
-            "bedrock-runtime", region_name=region,
-            config=BotoConfig(connect_timeout=timeout, read_timeout=timeout, retries={"max_attempts": 0}),
-        )
+        if client is None:
+            try:
+                import boto3
+                from botocore.config import Config as BotoConfig
+            except ImportError:
+                raise SystemExit("boto3 is required for Bedrock mode") from None
+            client = boto3.client(
+                "bedrock-runtime", region_name=region,
+                config=BotoConfig(connect_timeout=timeout, read_timeout=timeout, retries={"max_attempts": 0}),
+            )
+        self.client = client
 
     def params(self):
         return {"max_tokens": BEDROCK_MAX_TOKENS, "temperature": BEDROCK_TEMPERATURE,
