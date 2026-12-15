@@ -43,7 +43,11 @@ jobs:
       - run: docker compose exec -T kafka rpk cluster config get enable_metrics_reporter | grep -qx false
       - run: docker compose run --rm ingest seed
       - run: docker compose run --rm --entrypoint python ingest latency.py
-      - run: test "$(docker compose exec -T postgres psql -U postgres -d aml -tAc \"SELECT count(*) FROM audit WHERE action='alerted.v1' AND case_id='AML-1042'\" | tr -d '[:space:]')" -ge 1
+      - name: Verify AML-1042 alert persisted
+        run: |
+          count=$(docker compose exec -T postgres psql -U postgres -d aml -tAc "SELECT count(*) FROM audit WHERE action='alerted.v1' AND case_id='AML-1042'")
+          count=$(echo "$count" | tr -d '[:space:]')
+          test "$count" -ge 1
       - name: AML-1042 drafted row (stub, customer)
         run: |
           for i in $(seq 30); do
