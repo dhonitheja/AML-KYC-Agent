@@ -11,7 +11,7 @@ references_adrs: ["ADR-001", "ADR-002", "ADR-003", "ADR-004", "ADR-005", "ADR-00
 
 # ARCH-001: Architecture Overview
 
-Scope: AML-KYC-Agent v0.3.0 (Phases 1-3, built) plus the Phase 4 alert investigator (FR-009/FR-010/FR-011, proposed, not built). Synthetic data only (NFR-006).
+Scope: AML-KYC-Pilot v0.3.0 (Phases 1-3, built) plus the Phase 4 alert investigator (FR-009/FR-010/FR-011, proposed, not built). Synthetic data only (NFR-006).
 
 ADR note: decisions are now recorded in `docs/design/adrs/` (ADR-001..016 accepted, retroactive; ADR-017..027 accepted at the Design sign-off; ADR-028..030 proposed, pending sign-off). D1-D10 and R-xx labels are kept in the text; mapping: D1 -> ADR-017 (+ADR-023), D2 -> ADR-018, D3 -> ADR-019, D4 -> ADR-020, D5 -> ADR-021, D6 -> ADR-022, D7 -> ADR-024, D8 -> ADR-025, D9 -> ADR-016/017, D10 -> ADR-026, D11 (hallucination controls, FR-011) -> ADR-027. R-xx to ADR: R-01..R-11 -> ADR-001..011 in order; R-12 loopback API -> ADR-012, R-13 synthetic data -> ADR-015, R-14 hard-coded config -> ADR-013, R-15 idempotent migrations -> ADR-014, R-16 -> ADR-016.
 

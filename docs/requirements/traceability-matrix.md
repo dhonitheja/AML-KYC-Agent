@@ -1,4 +1,4 @@
-# Traceability Matrix — AML-KYC-Agent v0.3.0
+# Traceability Matrix - AML-KYC-Pilot v0.3.0
 
 Requirement → user stories → verifying tests, taken from the front matter of `functional/`, `nonfunctional/` and `user-stories/`. "Gap" means no automated check covers the behavior. "CI tool" means a script run by a workflow step (`tests/egress_check.py`, `tests/compose_check.py`), not collected by pytest.
 

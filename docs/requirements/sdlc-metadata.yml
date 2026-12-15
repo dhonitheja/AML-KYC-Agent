@@ -1,5 +1,5 @@
 sdlc:
-  project: "AML-KYC-Agent"
+  project: "AML-KYC-Pilot"
   version: "0.3.0"
   mode: "existing" # greenfield | existing
   methodology: "agentic-sdlc"

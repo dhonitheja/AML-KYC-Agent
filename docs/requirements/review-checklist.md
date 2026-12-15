@@ -1,4 +1,4 @@
-# Define Review Checklist — AML-KYC-Agent v0.3.0
+# Define Review Checklist - AML-KYC-Pilot v0.3.0
 
 The reviewer is `sdlc-define-requirement-reviewer`. Each round is recorded below.
 
