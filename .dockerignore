@@ -8,6 +8,8 @@
 !tests/**
 !watchlists/
 !watchlists/sample.xml
+!sql/
+!sql/**
 **/__pycache__/
 **/*.pyc
 **/.env
