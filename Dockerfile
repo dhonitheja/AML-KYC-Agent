@@ -18,6 +18,7 @@ COPY requirements-api.txt .
 RUN pip install --no-cache-dir -r requirements-api.txt
 COPY *.py console.html ./
 COPY watchlists/sample.xml ./watchlists/sample.xml
+COPY sql ./sql
 COPY tests ./tests
 USER app
 ENTRYPOINT ["python", "-u", "pipeline.py"]
