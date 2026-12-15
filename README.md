@@ -32,7 +32,7 @@ These results are synthetic benchmark results, not a bank production SLA.
 
 ## Architecture
 
-\`\`\`mermaid
+```mermaid
 flowchart TD
     A["Bank or synthetic events"] --> B["Kafka / Redpanda"]
     B --> C["Rule scorers"]
@@ -42,7 +42,7 @@ flowchart TD
     F --> G["Analyst recommendation"]
     G --> H["Independent supervisor review"]
     H --> I["Audited outcome"]
-\`\`\`
+```
 
 See [docs/architecture.md](docs/architecture.md) for the detailed topology and [docs/bank-pilot.md](docs/bank-pilot.md) for the proposed pilot boundaries.
 
@@ -50,46 +50,46 @@ See [docs/architecture.md](docs/architecture.md) for the detailed topology and [
 
 Use PowerShell from the repository directory:
 
-\`\`\`powershell
+```powershell
 docker context use desktop-linux
 docker compose up -d --no-build
 docker compose run --rm ingest seed
 docker compose ps
-\`\`\`
+```
 
 Open:
 
 - API documentation: http://localhost:8000/docs
 - Analyst console: http://localhost:8000/console
 
-Demo analyst credentials are stored in \`secrets/demo/analysts\`. They are synthetic and must be replaced before any shared deployment.
+Demo analyst credentials are stored in `secrets/demo/analysts`. They are synthetic and must be replaced before any shared deployment.
 
 Run the focused test suite:
 
-\`\`\`powershell
+```powershell
 docker compose run --rm --entrypoint python ingest -m pytest -q
-\`\`\`
+```
 
 Stop the stack:
 
-\`\`\`powershell
+```powershell
 docker compose down
-\`\`\`
+```
 
-If \`docker compose up --build\` cannot reach Docker Hub because of a local registry TLS/certificate problem, use the cached-image command above or fix Docker Desktop trust configuration before rebuilding.
+If `docker compose up --build` cannot reach Docker Hub because of a local registry TLS/certificate problem, use the cached-image command above or fix Docker Desktop trust configuration before rebuilding.
 
 ## Windows local pilot
 
 For a lightweight synthetic walkthrough:
 
-\`\`\`powershell
+```powershell
 python -m pip install -r requirements-pilot.txt
 .\\Start-Pilot.cmd
-\`\`\`
+```
 
 Open http://127.0.0.1:8765/.
 
-The pilot stores synthetic state in \`state/pilot.sqlite3\` and simulates roles locally. It is useful for demonstrating:
+The pilot stores synthetic state in `state/pilot.sqlite3` and simulates roles locally. It is useful for demonstrating:
 
 1. Analyst alert review and investigation.
 2. Evidence-backed recommendation and rationale.
@@ -128,16 +128,16 @@ See [docs/private-deployment.md](docs/private-deployment.md) and [docs/hackathon
 
 ## Repository guide
 
-- \`api.py\` — authenticated FastAPI API and console routes
-- \`pipeline.py\` — ingestion, scoring, and audit flow
-- \`investigator.py\` — evidence-grounded advisory investigation worker
-- \`kyc.py\` — onboarding and screening logic
-- \`review_agents.py\`, \`review_gate.py\` — human-review workflow
-- \`pilot.py\` — local Windows synthetic pilot
-- \`compose.yaml\` — local Docker stack
-- \`compose.private.yaml\`, \`compose.kms.yaml\` — private-pilot overlays
-- \`docs/\` — architecture, runbook, deployment, and submission documentation
-- \`tests/\` — unit, integration, security, and workflow tests
+- `api.py` — authenticated FastAPI API and console routes
+- `pipeline.py` — ingestion, scoring, and audit flow
+- `investigator.py` — evidence-grounded advisory investigation worker
+- `kyc.py` — onboarding and screening logic
+- `review_agents.py`, `review_gate.py` — human-review workflow
+- `pilot.py` — local Windows synthetic pilot
+- `compose.yaml` — local Docker stack
+- `compose.private.yaml`, `compose.kms.yaml` — private-pilot overlays
+- `docs/` — architecture, runbook, deployment, and submission documentation
+- `tests/` — unit, integration, security, and workflow tests
 
 ## License and use
 
