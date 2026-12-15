@@ -8,6 +8,12 @@ from review_agents import aml_triage, screening_triage
 app = FastAPI(title="Synthetic AML scoring")
 
 
+@app.get("/healthz", include_in_schema=False)
+def healthz():
+    """Unauthenticated liveness endpoint for orchestration and CI readiness checks."""
+    return {"status": "ok"}
+
+
 # Phase 5 · analyst console (FR-012, ADR-031). Humans record dispositions; nothing here changes a case.
 import hmac
 import re

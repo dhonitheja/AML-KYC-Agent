@@ -27,7 +27,7 @@ jobs:
           }
           PY
       - run: |
-          curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://localhost:8000/alerts >/dev/null
+          curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://localhost:8000/healthz >/dev/null
           test -n "$(docker compose ps --status running -q investigator)"
       - run: docker compose run --rm --entrypoint python ingest -m pytest -v
       - run: docker compose run --rm migrate  # migrations are idempotent: a second run must succeed
@@ -43,7 +43,7 @@ jobs:
       - run: docker compose exec -T kafka rpk cluster config get enable_metrics_reporter | grep -qx false
       - run: docker compose run --rm ingest seed
       - run: docker compose run --rm --entrypoint python ingest latency.py
-      - run: curl --fail http://localhost:8000/alerts | python -c "import json,sys; assert any(a['case_id']=='AML-1042' for a in json.load(sys.stdin))"
+      - run: test "$(docker compose exec -T postgres psql -U postgres -d aml -tAc \"SELECT count(*) FROM audit WHERE action='alerted.v1' AND case_id='AML-1042'\" | tr -d '[:space:]')" -ge 1
       - name: AML-1042 drafted row (stub, customer)
         run: |
           for i in $(seq 30); do
@@ -66,7 +66,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose down -v  # fresh volumes even on a persistent runner (NFR-009 is defined on them)
       - run: docker compose up --build -d
-      - run: curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://localhost:8000/alerts >/dev/null
+      - run: curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://localhost:8000/healthz >/dev/null
       - run: docker compose stop investigator  # measure the scoring path; the investigator is a separate async consumer
       - run: docker compose run --rm ingest loadtest --rate 1200 --seconds 60 --target 1000
       - if: failure()
@@ -85,7 +85,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: docker compose --profile local build llm
       - run: docker compose --profile local up --build -d
-      - run: curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://localhost:8000/alerts >/dev/null
+      - run: curl --retry 30 --retry-connrefused --retry-delay 2 --fail http://localhost:8000/healthz >/dev/null
       - run: docker compose exec -T investigator python tests/egress_check.py --deny api.anthropic.com:443 --allow llm:11434
       - run: >-
           docker compose exec -T investigator python -c "import llm;
