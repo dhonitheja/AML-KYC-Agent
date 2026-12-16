@@ -1,4 +1,4 @@
-"""Synthetic-only local pilot. Roles are simulated, never use real identities."""
+"""Synthetic-only local pilot. The CLI defaults to local account sign-in."""
 import json
 import secrets
 import sqlite3
@@ -9,7 +9,10 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from pilot_access import Access, enroll, sign_in
+from pilot_chat import Chat
 from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.exceptions import RequestValidationError
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from case_flow import advance, allowed
@@ -65,6 +68,9 @@ def initialize(path):
         db.executescript("""
           PRAGMA journal_mode=WAL;
           CREATE TABLE IF NOT EXISTS batches(id TEXT PRIMARY KEY, created TEXT);
+          CREATE TABLE IF NOT EXISTS chat_access(at TEXT DEFAULT CURRENT_TIMESTAMP,actor TEXT,item TEXT,model TEXT);
+          CREATE TRIGGER IF NOT EXISTS protect_chat_update BEFORE UPDATE ON chat_access BEGIN SELECT RAISE(ABORT,'immutable'); END;
+          CREATE TRIGGER IF NOT EXISTS protect_chat_delete BEFORE DELETE ON chat_access BEGIN SELECT RAISE(ABORT,'immutable'); END;
           CREATE TABLE IF NOT EXISTS payments(id TEXT PRIMARY KEY, batch TEXT, body TEXT, score TEXT);
           CREATE TABLE IF NOT EXISTS items(id TEXT PRIMARY KEY, kind TEXT, card TEXT, packet TEXT, evidence TEXT);
           CREATE TABLE IF NOT EXISTS reviews(id TEXT PRIMARY KEY, created TEXT, data TEXT);
@@ -201,29 +207,51 @@ def handle(db, path, user, body):
     raise HTTPException(404)
 
 
-def create_app(path):
+def create_app(path, *, accounts=None, chat=None):
+    access = Access(accounts) if accounts else None
+    if chat and not access:
+        raise ValueError("Local model requires signed-in mode")
     initialize(path)
     app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1","localhost","testserver"])
     token = secrets.token_urlsafe(32)
+    @app.exception_handler(RequestValidationError)
+    async def invalid_input(request, error):
+        return JSONResponse({"detail":"Invalid request."}, status_code=422)
+
+    if access:
+        access.mount(app)
 
     @app.get("/", response_class=HTMLResponse)
     @app.get("/console", response_class=HTMLResponse)
-    def console():
+    def console(request: Request):
+        identity = access.identity(request) if access else (None, token)
+        if not identity:
+            return sign_in()
+        setup = (f'<script>window.pilotToken="{identity[1]}";'
+                 f'window.pilotUser={json.dumps(identity[0])};window.localChat={json.dumps(chat.name if chat else None)};')
         html = (ROOT / "console.html").read_text(encoding="utf8")
-        return HTMLResponse(html.replace("<script>", f'<script>window.pilotToken="{token}";', 1),
+        return HTMLResponse(html.replace("<script>", setup, 1),
                             headers={"Cache-Control":"no-store","X-Frame-Options":"DENY"})
 
     @app.api_route("/console/{route:path}", methods=["GET","POST"])
     def endpoint(route: str, request: Request, body: dict | None = None):
-        user = request.headers.get("x-pilot-role")
-        if user not in ROLES or request.headers.get("x-pilot-token") != token:
+        identity = access.identity(request) if access else (request.headers.get("x-pilot-role"), token)
+        if not identity:
+            raise HTTPException(401)
+        user, expected = identity
+        if user not in ROLES or request.headers.get("x-pilot-token") != expected:
             raise HTTPException(403)
         if (request.method == "GET") != (body is None):
             raise HTTPException(400)
         try:
             with closing(sqlite3.connect(path)) as db, db:
-                result = handle(db, route, user, body)
+                if route == "chat" and chat and body is not None:
+                    result = chat.answer(db, user, body)
+                    if access.identity(request) != identity:
+                        raise HTTPException(401)
+                else:
+                    result = handle(db, route, user, body)
             return JSONResponse(result, headers={"Cache-Control":"no-store"})
         except sqlite3.IntegrityError:
             raise HTTPException(409,"Already recorded.")
@@ -240,7 +268,25 @@ if __name__ == "__main__":
     import threading
     import webbrowser
     import socket
-    server = create_app(ROOT / "state" / "pilot.sqlite3")
+    accounts = ROOT / "state" / "training-accounts.json"
+    if "--enroll" in sys.argv:
+        enroll(accounts)
+        print("Training accounts created.")
+        sys.exit(0)
+    signed = "--simulate" not in sys.argv
+    if not signed and any(flag in sys.argv for flag in ("--login","--ollama","--semantic")):
+        raise SystemExit("Choose either sign-in or simulation.")
+    if "--ollama" in sys.argv and "--semantic" in sys.argv:
+        raise SystemExit("Choose one local model.")
+    if signed and not accounts.exists():
+        enroll(accounts)
+    chat = Chat() if "--ollama" in sys.argv else None
+    if "--semantic" in sys.argv:
+        from semantic_chat import Semantic
+        print("Loading local MiniLM model…", flush=True)
+        chat = Chat(encoder=Semantic())
+    server = create_app(ROOT / "state" / ("signed-pilot.sqlite3" if signed else "pilot.sqlite3"),
+                        accounts=accounts if signed else None, chat=chat)
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 8765))
         listener.listen()
@@ -261,4 +307,4 @@ if __name__ == "__main__":
             finally:
                 client.close()
         threading.Timer(1, check_startup).start()
-        uvicorn.Server(uvicorn.Config(server)).run(sockets=[listener])
+        uvicorn.Server(uvicorn.Config(server, access_log=False)).run(sockets=[listener])

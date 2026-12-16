@@ -213,11 +213,12 @@ function add(parent, tag, text) {
 }
 
 async function requestJSON(path, body) {
-  const options = {cache:"no-store", signal:AbortSignal.timeout(12000)};
+  const options = {cache:"no-store", signal:AbortSignal.timeout(path === "chat" ? 28000 : 12000)};
   if (body) Object.assign(options, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
   const response = await fetch("/console/" + path, options);
   const data = await response.json();
-  if (!response.ok) throw Error(typeof data.detail === "string" ? data.detail : "Request failed. Check your input and refresh.");
+  if (!response.ok) throw Object.assign(Error(typeof data.detail === "string" ? data.detail :
+    "Request failed. Check your input and refresh."), {status:response.status});
   return data;
 }
 
@@ -461,11 +462,12 @@ const conversation = document.getElementById("conversation");
 const askForm = document.getElementById("ask");
 const input = askForm.querySelector("input");
 const timing = document.getElementById("timing");
-let records = new Map(), current = null, started, generation = 0;
+let records = new Map(), current = null, started, generation = 0, previousQuestion = "";
 const sessions = new Map();
 
 function selectRecord() {
   generation++;
+  previousQuestion = "";
   current = records.get(picker.value);
   conversation.replaceChildren();
   timing.textContent = "";
@@ -578,7 +580,25 @@ async function ask(text) {
   add(conversation,"p",question).className = "question";
   const reply = add(conversation,"p","Checking the record…");
   try {
-    const answer = await explain(current, question);
+    let answer;
+    const useModel = window.localChat && kind !== "review" &&
+      !/\b(approve|submit|close|reject|freeze|block|send|file|statement|draft|report|history|linked)\b/i.test(question);
+    if (useModel) {
+      try {
+        const data = await requestJSON("chat", {kind, id, question, previous:previousQuestion});
+        if (generation !== version) return;
+        if (data.source !== id) throw Error("Record changed");
+        previousQuestion = question;
+        answer = data.model + " · " + id + "\n" +
+          (data.facts.join("\n") || "No supporting evidence found. Check the original record.");
+      } catch (error) {
+        if (generation !== version) return;
+        if (error.status !== 503 && error.status !== 429) throw error;
+        answer = "Model unavailable · Record lookup\n" + await explain(current, question);
+      }
+    } else {
+      answer = "Record lookup\n" + await explain(current, question);
+    }
     if (generation !== version) return;
     reply.textContent = answer;
     timing.textContent = "Elapsed since selection · " + ((performance.now()-started)/1000).toFixed(1) + " s";
@@ -594,7 +614,18 @@ if (window.pilotToken) {
   const message = document.getElementById("batchStatus");
   document.getElementById("pilot").hidden=false;
   role.value = sessionStorage.getItem("pilotRole") || "analyst1";
-  const selected = role.value;
+  const selected = window.pilotUser || role.value;
+  if (window.pilotUser) {
+    role.parentElement.textContent = "Signed in as " + selected;
+    document.querySelector("#pilot small").textContent = "Fictional data only · " +
+      (window.localChat ? "Local model · " + window.localChat : "Record lookup mode");
+    const logout = add(document.getElementById("pilot"), "button", "Sign out");
+    logout.onclick = async () => {
+      const response = await fetch("/logout", {method:"POST"});
+      if (response.ok || response.status === 403) location.replace("/");
+      else message.textContent = "Sign-out failed. Please retry.";
+    };
+  }
   role.onchange = () => {
     if (document.querySelector("[data-dirty]") && !confirm("Discard unsaved notes and switch roles?")) {
       role.value = selected; return;
@@ -605,7 +636,12 @@ if (window.pilotToken) {
   const issue = window.fetch.bind(window);
   window.fetch = (url, init={}) => {
     if (new URL(url, location.href).origin !== location.origin) throw Error("Local requests only");
-    return issue(url, {...init, headers:{...init.headers,"X-Pilot-Role":selected,"X-Pilot-Token":window.pilotToken}});
+    const headers = {...init.headers,"X-Pilot-Token":window.pilotToken};
+    if (!window.pilotUser) headers["X-Pilot-Role"] = selected;
+    return issue(url, {...init, redirect:"error", headers}).then(response => {
+      if (response.status === 401 && window.pilotUser) location.replace("/");
+      return response;
+    });
   };
   generate.hidden = selected==="supervisor";
   generate.onclick = async () => {
