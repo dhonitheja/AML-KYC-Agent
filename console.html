@@ -92,10 +92,87 @@
   .counter.ok {color:#086854}
   #keys {font-size:13px;color:#4b6170;margin:6px 0}
   kbd {background:white;border:1px solid #adbdca;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace}
+
+  /* ===== Design layer: case-file desk ===== */
+  :root {--mist:#edf1f5;--ink:#14212e;--soft:#53677a;--line:#d5dee7;--petrol:#0a5c66;--petrol-deep:#073d45;
+         --red:#c2301f;--amber:#b7791f;--violet:#5b4bb3;--focus:#1b6fd1;--serif:Georgia,"Iowan Old Style","Palatino Linotype",serif}
+  body {background:var(--mist);color:var(--ink);font:15px/1.55 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+        font-variant-numeric:tabular-nums}
+  header {padding:14px 0;border-bottom:0;color:white;background:var(--petrol-deep);box-shadow:0 0 0 100vmax var(--petrol-deep);clip-path:inset(0 -100vmax)}
+  header b {font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:0;display:flex;align-items:center}
+  header b span {background:#f2c14e;color:var(--petrol-deep);border-radius:6px;padding:3px 10px;margin-right:12px;font-family:var(--serif)}
+  header small {color:#a9cdd2;letter-spacing:.2px;font-weight:500;font-size:14px}
+  h1 {font-family:var(--serif);font-weight:700;letter-spacing:-.4px;font-size:clamp(26px,3.4vw,34px);margin:30px 0 4px}
+  #notice {background:#fff4f1;border:0;border-left:4px solid var(--red);border-radius:6px;padding:10px 16px;color:#5c2119}
+  #pilot:not([hidden]) {background:transparent;padding:0;margin:8px 0}
+  #pilot small {display:block;margin:6px 0 0;color:var(--soft)}
+  #status {color:var(--soft);font-weight:500}
+  .meta {color:var(--soft)}
+  #keys {margin:2px 0 10px}
+
+  /* counters double as the tabs */
+  nav {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:14px 0 8px}
+  nav button {display:flex;align-items:center;gap:12px;text-align:left;padding:14px 18px;border:1px solid var(--line);
+              border-radius:10px;background:white;color:var(--ink);transition:background .15s,border-color .15s}
+  nav button .n {font:700 32px/1 var(--serif);min-width:1.2em}
+  nav button .t {font-weight:600;color:var(--soft)}
+  nav button:hover:enabled {background:#f7fafc;color:var(--ink);border-color:#aebccb}
+  nav button[aria-pressed=true] {background:var(--ink);border-color:var(--ink)}
+  nav button[aria-pressed=true] .n,nav button[aria-pressed=true] .t {color:white}
+  nav button[aria-pressed=true]:hover:enabled {background:var(--ink)}
+  #backlog {color:var(--ink)}
+
+  /* case rows with a risk spine */
+  body .alert {position:relative;border:1px solid var(--line);border-left:0;border-radius:12px;box-shadow:none;background:white;
+               padding:22px 26px 22px 128px;margin:14px 0;overflow:hidden;transition:border-color .15s}
+  body .alert:hover {border-color:#aebccb}
+  body .alert.high,body .alert.medium,body .alert.screen {border-left:0}
+  .risk {position:absolute;left:0;top:0;bottom:0;width:100px;margin:0;padding:0;border-radius:0;display:flex;flex-direction:column;
+         align-items:center;justify-content:center;gap:2px;color:white;text-align:center;vertical-align:baseline}
+  .risk .big {font:700 38px/1 var(--serif)}
+  .risk .small {font-size:13px;font-weight:600;opacity:.92;padding:0 6px}
+  .risk.high {background:var(--red)} .risk.medium {background:var(--amber)} .risk.kyc {background:var(--violet)}
+  body .alert.focused {outline:3px solid var(--focus);outline-offset:3px}
+  body .alert h2 {font-size:20px;line-height:1.3;letter-spacing:0;margin:0}
+  .alert h2 .amt {font:700 24px var(--serif);margin-right:2px}
+  .alert h2 .party {font-weight:700}
+  .alert .meta {display:flex;flex-wrap:wrap;gap:4px 20px;margin:8px 0 14px}
+  .alert .meta span {display:inline-flex;gap:6px;align-items:baseline}
+  .alert .meta .k {color:var(--soft);font-size:13px}
+  .alert .meta .v {color:var(--ink);font-size:14px;overflow-wrap:anywhere}
+  .alert ul[data-f=rules] {list-style:none;padding:0;margin:0 0 12px}
+  .alert ul[data-f=rules] li {border-left:3px solid var(--petrol);padding:3px 0 3px 12px;margin:6px 0;font-weight:600}
+  .alert .ai {background:#f3f7f9;border-radius:8px;padding:10px 14px;color:var(--soft)}
+  .alert h3 {font-size:15px;margin:16px 0 4px}
+  .alert ol {margin:4px 0 12px;padding-left:22px}
+  details {background:#f3f7f9;border-radius:8px}
+  summary {color:var(--petrol)}
+  body .alert form {background:#f3f7f9;border:0;border-radius:10px;padding:14px 18px;margin:16px 0 0}
+  body .alert form label {margin:0 0 10px;font-weight:600}
+  select,textarea,input {border:1px solid #aebccb;border-radius:8px}
+  select:focus-visible,textarea:focus-visible,input:focus-visible,button:focus-visible,summary:focus-visible {outline:3px solid var(--focus);outline-offset:2px}
+  textarea {min-height:96px}
+  button {background:var(--petrol);border-radius:8px}
+  button:hover:enabled {background:var(--petrol-deep)}
+  .counter {margin:0 0 10px}
+
+  /* assistant panel */
+  #guide {border:1px solid var(--line);border-radius:12px;box-shadow:none;padding:0;overflow:hidden}
+  #guide > * {margin-left:20px;margin-right:20px}
+  #guide h1 {margin:0;padding:18px 20px;margin-left:0;margin-right:0;background:var(--petrol-deep);color:white;font-size:20px}
+  #guide .meta {margin-top:12px}
+  #guide #timing {margin-bottom:16px}
+  #conversation p {border-radius:10px 10px 10px 2px}
+  #prompts button {border-radius:999px;background:white}
+
+  @media(max-width:1099px){body .alert{padding:20px 18px 18px 18px}.risk{position:static;width:auto;flex-direction:row;justify-content:flex-start;gap:10px;
+        padding:8px 16px;margin:-20px -18px 14px}.risk .big{font-size:24px}}
+  @media(max-width:600px){nav{grid-template-columns:1fr}nav button{padding:10px 14px}}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
 <body>
-<header><b><span>P</span> AML/KYC Pilot</b><small>FINANCIAL CRIME OPERATIONS</small></header>
+<header><b><span>P</span>AML/KYC Pilot</b><small>Financial crime operations</small></header>
 <section id="guide" hidden aria-label="Case assistant">
   <h1>Investigate a case</h1>
   <div class="meta">Synthetic training · Answers use the selected record · Human review required</div>
@@ -114,8 +191,7 @@
 </div>
 <p id="status" role="status">Connecting…</p>
 <nav><button aria-pressed="true" id="aml">Alert queue</button> <button id="screen">KYC &amp; payments</button> <button id="review">Case reviews</button></nav>
-<p class="meta"><span id="backlog"></span> Highest risk first, oldest first within the same score. Refreshes every 5 seconds. Cards you are editing stay in place until submitted or reloaded.</p>
-<p class="meta">Synthetic data. AI drafts are advisory and require human review. Recommendations are immutable. Case reviews shows the oldest 100 awaiting independent sign-off.</p>
+<p class="meta"><span id="backlog"></span> Highest risk first, then oldest. The page refreshes every 5 seconds and leaves cards you are editing alone. AI drafts are advisory, and every decision needs your own rationale.</p>
 <p id="keys"><kbd>J</kbd>/<kbd>K</kbd> next / previous alert · <kbd>O</kbd> open investigation · <kbd>D</kbd> go to decision · <kbd>/</kbd> ask the assistant · <kbd>Esc</kbd> leave a field</p>
 <div id="incident" class="err" role="status"></div><div id="metrics" hidden></div>
 <details id="controls" hidden><summary>Supervisor report · 30-day submission cohort</summary><div></div></details><div id="queue"></div><div id="screening" hidden></div><div id="cases" hidden></div>
@@ -391,7 +467,7 @@ function caseCard(row) {
         replacement.dataset.key = row.origin;
         el.replaceWith(replacement);
         if (current?.row === row) selectRecord();
-        document.getElementById("review").textContent = next==="approved" ? "Case reviews (0 pending)" : "Case reviews (1)";
+        setTab("review", "Case reviews", next==="approved" ? 0 : 1);
         return;
       }
       await requestJSON("cases",{origin:row.origin,version:row.version,action:action.value,
@@ -405,17 +481,41 @@ function caseCard(row) {
   return el;
 }
 
+function strong(cls, text) {
+  const node = document.createElement("span");
+  node.className = cls;
+  node.textContent = text;
+  return node;
+}
+function spine(kind, big, small) {
+  const node = document.createElement("div");
+  node.className = "risk " + kind;
+  node.setAttribute("aria-label", small + " " + big);
+  node.append(strong("big", String(big)), strong("small", small));
+  return node;
+}
+function chips(into, pairs) {
+  into.replaceChildren(...pairs.map(([name, value]) => {
+    const chip = document.createElement("span");
+    chip.append(strong("k", name), strong("v", String(value)));
+    return chip;
+  }));
+}
+function setTab(id, label, count) {
+  const tab = document.getElementById(id);
+  tab.replaceChildren(strong("n", String(count)), strong("t", label));
+}
+
 function card(a) {
   const el = document.getElementById("card").content.firstElementChild.cloneNode(true);
   const screening = Boolean(a.event_id);
   if (screening) {
     el.classList.add("screen");
-    const kind = document.createElement("span");
-    kind.className = "risk kyc";
-    kind.textContent = a.kind.toUpperCase();
-    $(el,"title").append(kind, a.kind === "KYC" ? "Onboarding exception · " : "Payment screening · ", a.reference.slice(0, 8));
+    el.prepend(spine("kyc", a.kind === "KYC" ? "KYC" : "Pay", a.kind === "KYC" ? "Onboarding" : "Screening"));
+    $(el,"title").append(strong("party", a.kind === "KYC" ? "Onboarding exception" : "Payment screening hit"));
     const recorded = new Date(a.recorded_at);
-    $(el,"txn").textContent = (isNaN(recorded) ? a.recorded_at : recorded.toLocaleString()) + " · event " + a.event_id.slice(0, 8);
+    chips($(el,"txn"), [["Reference", a.reference.slice(0, 8)], ["Raised", isNaN(recorded) ? a.recorded_at : recorded.toLocaleString()],
+      ["Event", a.event_id.slice(0, 8)]]);
     $(el,"draft").remove();
     const option = el.querySelector('[value="close_no_action"]');
     option.value = "resolved";
@@ -428,17 +528,17 @@ function card(a) {
   } else {
     const level = a.alert.score >= 80 ? "high" : "medium";
     el.classList.add(level);
-    const badge = document.createElement("span");
-    badge.className = "risk " + level;
-    badge.textContent = (level === "high" ? "HIGH " : "MEDIUM ") + a.alert.score;
-    $(el, "title").append(badge, `${a.direction === "debit" ? "Debit" : "Credit"} ${money(a.amount_cents)} · ${a.counterparty}`);
+    el.prepend(spine(level, a.alert.score, level === "high" ? "High risk" : "Medium risk"));
+    const out = a.direction === "debit";
+    $(el, "title").append(strong("amt", money(a.amount_cents)), out ? " sent to " : " received from ", strong("party", a.counterparty));
     const when = new Date(a.occurred_at);
-    $(el, "txn").textContent = `${a.case_id || "No case"} · account ${a.account} · ${isNaN(when) ? a.occurred_at : when.toLocaleString()} · ref ${a.transaction_id.slice(0, 8)}`;
+    chips($(el, "txn"), [["Case", a.case_id || "none"], ["Account", a.account],
+      ["Time", isNaN(when) ? a.occurred_at : when.toLocaleString()], ["Ref", a.transaction_id.slice(0, 8)]]);
     for (const r of a.alert.rules) {
       const li = document.createElement("li");
       const linked = r.evidence.filter(e => typeof e === "string" && /^[0-9a-f-]{36}$/i.test(e)).length;
       const note = r.evidence.find(e => typeof e === "string" && !/^[0-9a-f-]{36}$/i.test(e));
-      li.textContent = `${r.rule.replace(/_/g, " ")} (+${r.points})` + (linked ? ` · ${linked} linked transaction${linked > 1 ? "s" : ""}` : "") + (note ? ` · ${note}` : "");
+      li.textContent = `${r.rule.replace(/_/g, " ").replace(/^./, c => c.toUpperCase())} (+${r.points})` + (linked ? ` · ${linked} linked transaction${linked > 1 ? "s" : ""}` : "") + (note ? ` · ${note}` : "");
       $(el, "rules").append(li);
     }
     const d = $(el, "draft");
@@ -732,8 +832,8 @@ function render(root, rows, button, label) {
     else root.append(el);
   }
   for (const [key, el] of old) if (!keep.has(key) && !el.dataset.dirty) el.remove();
-  document.getElementById(button).textContent = label + " (" + rows.length + ")";
-  if (!root.children.length) root.textContent = "No pending items.";
+  setTab(button, label, rows.length);
+  if (!root.children.length) root.textContent = "Queue clear. New items appear here within five seconds.";
   else if (root.firstChild.nodeType === 3) root.firstChild.remove();
 }
 async function showControls() {
