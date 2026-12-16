@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AML analyst console</title>
+<title>AML/KYC Pilot</title>
 <style>
   body { font: 14px/1.45 system-ui, sans-serif; margin: 0 auto; max-width: 960px; padding: 16px; }
   .alert { border: 1px solid #ccc; border-radius: 6px; padding: 12px; margin: 12px 0; }
@@ -11,23 +11,117 @@
   .meta { color: #555; font-size: 13px; }
   textarea { width: 100%; box-sizing: border-box; min-height: 4em; }
   .err { color: #a00; }
+
+  body {background:#f3f6f9;color:#142e43;font-size:15px}
+  .alert {background:white;border:1px solid #d6e1e9;border-left:4px solid #06786e;padding:20px}
+  h2 {font-size:17px;overflow-wrap:anywhere}
+  button,select,textarea {font:inherit;border:1px solid #adbdca;border-radius:5px;padding:8px}
+  button {background:#075e58;color:white;cursor:pointer}
+  label {display:block;margin:12px 0}
+  li {overflow-wrap:anywhere;margin-bottom:5px}
+  #status {color:#075e58;font-weight:600}
+  details {background:#eef6f8;padding:14px;margin:14px 0;overflow-wrap:anywhere}
+  summary {cursor:pointer;color:#075e58;font-weight:650}
+  details details {background:white;max-height:280px;overflow:auto}
+  details input {margin-right:10px}
+
+  :root {--ink:#142d40;--green:#086854;--edge:#dce4e9}
+  body {max-width:1120px;padding:0 24px 80px;background:#f4f7f9;color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+  header {display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:22px 0;border-bottom:1px solid #ccd9df}
+  header b {font-size:19px;letter-spacing:-.4px}
+  header b span {display:inline-block;background:var(--green);color:white;border-radius:10px;padding:5px 12px;margin-right:10px}
+  header small {letter-spacing:1.4px;font-weight:650;color:#526778}
+  h1 {font-size:clamp(26px,4vw,36px);margin:28px 0 0;letter-spacing:-1px}
+  #status {margin:3px 0 18px;font-size:13px}
+  button {font-weight:600;padding:10px 18px;border:none;cursor:pointer}
+  button:disabled {opacity:.52;cursor:default}
+  button:hover:enabled {background:#103544;color:white}
+  nav {display:flex;gap:10px;flex-wrap:wrap}
+  nav button {background:white;color:var(--ink);border:1px solid var(--edge)}
+  nav button[aria-pressed=true] {background:#103544;color:white}
+  #metrics:not([hidden]),#pilot:not([hidden]) {background:#e1efe9;padding:14px 18px;border-radius:10px;margin:14px 0}
+  #pilot label {display:inline-block;margin:2px 18px 2px 0}
+  #pilot button {margin-right:12px}
+  #pilot small {display:block;margin-top:8px}
+  .alert {border-radius:14px;background:white;border:1px solid var(--edge);padding:clamp(14px,3vw,30px);box-shadow:0 2px 5px #153a4b07;margin:18px 0}
+  .alert h2 {margin:0;letter-spacing:-.3px;font-size:19px}
+  h3 {font-size:16px;margin-bottom:4px}
+  .meta {color:#4b6170;margin:10px 0;font-size:14px}
+  .ai {background:#fff5da;padding:12px 16px;border-radius:9px}
+  form {border-top:1px solid var(--edge);padding-top:12px;margin-top:18px}
+  details {border-radius:9px;padding:14px 18px;background:#eef5f7}
+  summary {color:#145864}
+  input,textarea,select {font:inherit;max-width:100%;background:white}
+  textarea {margin:6px 0;min-height:80px}
+  #incident:not(:empty) {padding:12px;background:#ffebe6}
+  .alert p, .alert div {overflow-wrap:anywhere}
+  @media(max-width:600px){body{padding:0 12px 30px}nav button{flex:1 1 auto;font-size:13px;padding:9px}}
+  #guide {background:white;border:1px solid var(--edge);border-radius:18px;padding:clamp(14px,3vw,28px);margin:24px 0;box-shadow:0 6px 24px #10354408}
+  #guide h1 {margin:0 0 6px}
+  #conversation {max-height:42vh;overflow:auto;overflow-wrap:anywhere}
+  #conversation p {background:#edf5f6;border-radius:12px 12px 12px 2px;max-width:78%;padding:12px 16px;margin:10px 0}
+  #conversation .question {margin-left:auto;background:#103544;color:white;border-radius:12px 12px 2px 12px;width:fit-content}
+  #guide form,#prompts {display:flex;gap:8px;margin-top:12px}
+  #prompts {flex-wrap:wrap}
+  #prompts button {background:white;color:#075e58;border:1px solid #99c4be;border-radius:20px;padding:7px 12px;font-size:14px}
+  #prompts button:hover {background:#e1efe9;color:#103544}
+  #guide input {flex:1;min-width:0;padding:12px;border:1px solid #adbdca;border-radius:9px;font-size:16px}
+  #conversation p {white-space:pre-wrap}
+  #record {display:block;width:100%;margin-top:6px;padding:10px}
+  #guide label {font-weight:600}
+
+  /* analyst ergonomics: work queue on the left, case assistant pinned on the right */
+  @media(min-width:1100px){
+    body {max-width:1480px;display:grid;grid-template-columns:minmax(0,1fr) 400px;grid-template-rows:repeat(14,min-content) 1fr;column-gap:28px;align-items:start}
+    body > * {grid-column:1}
+    body > header {grid-column:1 / -1}
+    #guide {grid-column:2;grid-row:2 / -1;position:sticky;top:12px;margin:18px 0;max-height:calc(100vh - 24px);overflow:auto}
+    #guide h1 {font-size:22px}
+    #prompts button {font-size:13px}
+  }
+  .risk {display:inline-block;font-size:12px;font-weight:700;letter-spacing:.5px;border-radius:6px;padding:2px 9px;margin-right:8px;vertical-align:middle;color:white}
+  .risk.high {background:#b3261e} .risk.medium {background:#a15c00}
+  .alert.high {border-left:6px solid #b3261e} .alert.medium {border-left:6px solid #d08a00}
+  #notice {background:#fdf0ee;border:1px solid #efc5bf;border-radius:9px;padding:9px 14px;margin:14px 0;font-size:14px}
+  #backlog:not(:empty) {font-weight:600}
+  .why {color:#4b6170;font-size:14px}
 </style>
 </head>
 <body>
-<h1>Alert queue</h1>
-<p class="meta">Newest 100 alerts awaiting a decision.</p>
-<p class="meta">Synthetic data. AI drafts are advisory and require human review. A decision is recorded once in the audit log and cannot be changed.</p>
-<div id="queue">Loading…</div>
+<header><b><span>P</span> AML/KYC Pilot</b><small>FINANCIAL CRIME OPERATIONS</small></header>
+<section id="guide" hidden aria-label="Case assistant">
+  <h1>Investigate a case</h1>
+  <div class="meta">Synthetic training · Answers use the selected record · Human review required</div>
+  <label>Working record <select id="record"></select></label>
+  <div id="conversation" role="log" aria-label="Conversation" tabindex="0"></div>
+  <div id="prompts"></div>
+  <form id="ask"><input aria-label="Ask about this record" placeholder="Ask about this record…" maxlength="350" required autocomplete="off"><button>Send</button></form>
+  <div class="meta" id="timing"></div>
+</section>
+<h1>Analyst workbench</h1>
+<p id="notice" role="note"><b>Confidential.</b> Never tell the customer or counterparty about an alert, review or report (tipping-off). Decisions are yours; the assistant only suggests.</p>
+<div id="pilot" hidden>
+<label>Simulated role <select id="role"><option value="analyst1">Analyst 1</option><option value="analyst2">Analyst 2</option><option value="supervisor">Supervisor</option></select></label>
+<button id="generate">Run synthetic batch</button><span id="batchStatus" role="status"></span>
+<small>Local training environment · Decisions saved on this computer. Use fictional data only. Switching roles reloads the page.</small>
+</div>
+<p id="status" role="status">Connecting…</p>
+<nav><button aria-pressed="true" id="aml">Alert queue</button> <button id="screen">KYC &amp; payments</button> <button id="review">Case reviews</button></nav>
+<p class="meta"><span id="backlog"></span> Highest risk first, oldest first within the same score. Refreshes every 5 seconds. Cards you are editing stay in place until submitted or reloaded.</p>
+<p class="meta">Synthetic data. AI drafts are advisory and require human review. Recommendations are immutable. Case reviews shows the oldest 100 awaiting independent sign-off.</p>
+<div id="incident" class="err" role="status"></div><div id="metrics" hidden></div>
+<details id="controls" hidden><summary>Supervisor report · 30-day submission cohort</summary><div></div></details><div id="queue"></div><div id="screening" hidden></div><div id="cases" hidden></div>
 <template id="card">
   <section class="alert">
     <h2 data-f="title"></h2>
     <p class="meta" data-f="txn"></p>
     <ul data-f="rules"></ul>
     <div class="ai" data-f="draft"></div>
+    <h3>Suggested checks</h3><ol data-f="checks"></ol>
     <form>
       <label>Disposition
         <select name="disposition" required>
-          <option value="escalate">Escalate</option>
+          <option value="">Choose a decision</option><option value="escalate">Escalate</option>
           <option value="close_no_action">Close, no action</option>
           <option value="request_information">Request information</option>
         </select>
@@ -42,32 +136,337 @@
 const $ = (el, f) => el.querySelector(`[data-f="${f}"]`);
 const money = c => (c / 100).toLocaleString("en-US", {style: "currency", currency: "USD"});
 
+function investigationPanel(a) {
+  const panel = document.createElement("details");
+  const summary = document.createElement("summary");
+  summary.textContent = "Open investigation · history, links, SAR draft and quality checks";
+  const content = document.createElement("div");
+  panel.append(summary, content);
+  function line(tag, text) {
+    const node = document.createElement(tag);
+    node.textContent = text;
+    content.append(node);
+    return node;
+  }
+  panel.ontoggle = async () => {
+    if (!panel.open || panel.busy) return;
+    panel.busy = true;
+    content.textContent = "Loading evidence…";
+    try {
+      let p = a.packet;
+      if (!p) {
+        const response = await fetch("/console/investigations/" + encodeURIComponent(a.transaction_id),
+          {cache:"no-store",signal:AbortSignal.timeout(10000)});
+        if (!response.ok) throw Error();
+        p = await response.json();
+      }
+      content.replaceChildren();
+      line("h3", p.customer + " · " + p.account);
+      line("p", "90 days before alert · up to 100 earlier transactions and 50 other-account transfers. Outcomes reflect the latest recorded decisions.");
+      line("strong", p.prior_count + " prior transactions · In " + money(p.credits) + " · Out " + money(p.debits));
+      const timeline = line("details", "");
+      const heading = document.createElement("summary");
+      heading.textContent = "Account timeline";
+      timeline.append(heading);
+      for (const r of p.timeline) {
+        const row = document.createElement("p");
+        row.textContent = [r.time,r.direction,money(r.amount_cents),r.party,r.outcome,r.id].join(" · ");
+        timeline.append(row);
+      }
+      line("h3", "False positive review");
+      line("p", p.prior_closures + " of " + p.similar.length + " matching alerts closed without action. Matches require the same direction, amount, channel, counterparty and rules. Prior closures do not clear this alert.");
+      for (const r of p.similar) line("div", r.id + " · " + r.outcome);
+      line("h3", "Shared counterparty · " + a.counterparty);
+      line("p", "Exact name matches only. A shared name does not establish common ownership.");
+      if (!Object.keys(p.shared_accounts).length) line("p", "No other accounts found in scope.");
+      for (const [account, ids] of Object.entries(p.shared_accounts)) line("div", account + " · " + a.counterparty + " · transaction IDs " + ids.join(", "));
+      line("h3", "Account connections");
+      line("p", "Up to 8 recent counterparties and 20 earlier transfers per counterparty. Shared names alone do not prove a relationship.");
+      for (const path of p.parallel_flows || []) {
+        line("strong","Parallel transfers · " + path.source + " → two accounts → " + path.destination);
+        line("p",p.account + " · " + path.subject_ids.join(" → ") + " | " + path.peer + " · " + path.peer_ids.join(" → "));
+        line("p","Both accounts received a credit before a debit. Verify identity and purpose. The records do not establish that the same funds moved.");
+      }
+      if (!p.network.length) line("p","No connections found in this sample.");
+      for (const peer of p.network) {
+        const branch = line("details","");
+        add(branch,"summary",peer.account + " · " + peer.links.length + " shared counterparties");
+        for (const edge of peer.links) {
+          add(branch,"strong",p.account + " ↔ " + edge.party + " ↔ " + peer.account);
+          add(branch,"p","Subject transactions: " + edge.source_ids.join(", ") + " · Peer transactions: " + edge.peer_ids.join(", "));
+        }
+      }
+      line("h3", "SAR working draft · analyst review required");
+      line("p", p.narrative);
+      for (const r of p.evidence) line("div", r.rule + " · " + JSON.stringify(r.evidence));
+      line("h3", "Quality checks");
+      const count = line("strong", "");
+      const boxes = p.warnings.map(warning => {
+        const label = line("label", warning);
+        const box = document.createElement("input");
+        box.type = "checkbox";
+        box.onchange = update;
+        label.prepend(box);
+        return box;
+      });
+      function update() {
+        const remaining = boxes.filter(box => !box.checked).length;
+        count.textContent = remaining + (remaining === 1 ? " check" : " checks") + " remaining · local checklist only";
+      }
+      update();
+    } catch {
+      content.textContent = "Evidence unavailable. Close and reopen to retry.";
+      panel.busy = false;
+    }
+  };
+  return panel;
+}
+
+function add(parent, tag, text) {
+  const el = document.createElement(tag);
+  el.textContent = text;
+  parent.append(el);
+  return el;
+}
+
+async function requestJSON(path, body) {
+  const options = {cache:"no-store", signal:AbortSignal.timeout(path === "chat" ? 28000 : 12000)};
+  if (body) Object.assign(options, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body)});
+  const response = await fetch("/console/" + path, options);
+  const data = await response.json();
+  if (!response.ok) throw Object.assign(Error(typeof data.detail === "string" ? data.detail :
+    "Request failed. Check your input and refresh."), {status:response.status});
+  return data;
+}
+
+function comparison(row) {
+  const panel = document.createElement("details");
+  add(panel,"summary","Compare a synthetic document");
+  const field = add(panel,"textarea","");
+  field.placeholder = "Name: Example Ltd\nID number: DEMO-1\nAddress: 1 Example Road\nDate of birth: YYYY-MM-DD";
+  field.maxLength = 4096;
+  const scan = add(panel,"input","");
+  scan.type = "file";
+  scan.accept = "image/jpeg,image/png";
+  const read = add(panel,"button","Read synthetic image");
+  const run = add(panel,"button","Compare fields");
+  read.onclick = async () => {
+    const file = scan.files[0];
+    if (!file || file.size > 3145728) {result.textContent="Choose a PNG or JPEG up to 3 MiB.";return;}
+    read.disabled = run.disabled = true;
+    field.value = "";
+    result.textContent = "Reading locally…";
+    try {
+      const response = await fetch("/console/ocr",{method:"POST",body:file,signal:AbortSignal.timeout(20000)});
+      const data = await response.json();
+      if (!response.ok) throw Error(data.detail);
+      field.value = data.text;
+      result.textContent = "Check and correct the extracted fields before comparison.";
+    } catch(e) {result.textContent=e.message;}
+    finally {scan.value="";read.disabled=run.disabled=false;}
+  };
+  const result = add(panel,"p","");
+  run.onclick = async () => {
+    result.textContent = "Comparing…";
+    run.disabled = true;
+    try {
+      const check = await requestJSON("documents/" + row.reference, {text:field.value});
+      result.textContent = check.findings.map(f => f.field + " — " + f.status).join(" · ") + ". " + check.next_step;
+      field.value = "";
+    } catch (e) { result.textContent = e.message; }
+    finally { run.disabled = false; }
+  };
+  return panel;
+}
+
+function caseCard(row) {
+  const el = document.createElement("section");
+  el.className = "alert";
+  add(el,"h2","Review #" + row.origin + " · " + row.state + " · Owner " + row.owner);
+  add(el,"p",row.reference + " · " + "Current recommendation · " + row.disposition);
+  add(el,"p","Original rationale · " + row.rationale);
+  if (row.original_disposition && row.original_disposition !== row.disposition)
+    add(el,"strong","Revised from " + row.original_disposition + " to " + row.disposition);
+  if (row.note) add(el,"p",row.last_actor + " — " + row.note);
+  if (!row.screening_id) el.append(investigationPanel(row));
+  let receipt = null;
+  const log = add(el,"details","");
+  add(log,"summary","Review source evidence and decision history");
+  const content = add(log,"div","");
+  log.ontoggle = async () => {
+    receipt = null;
+    if (row.actions.length) {
+      confirmBox.checked = false;
+      refreshGate();
+    }
+    if (!log.open) return;
+    content.textContent = "Loading…";
+    try {
+      const data = demo ? row.history : await requestJSON("cases/" + row.origin);
+      content.replaceChildren();
+      if (!demo && data.case.version !== row.version) throw Error("Case changed. Reload before reviewing.");
+      if (!data.case.evidence?.length) add(content,"p","Missing source evidence. Return for investigation.");
+      add(content,"p",row.recorded_at + " · Submitted by " + row.author);
+      if (data.case.topic) add(content,"p","Suggested note topic · " + data.case.topic + " · Experimental synthetic model");
+      for (const token of data.case.entities || []) {
+        const citation = Array.from(row.rationale).slice(token.offset,token.end).join("");
+        add(content,"p","Check against source records · " + citation);
+      }
+      for (const line of data.case.evidence || []) add(content,"p",line);
+      for (const event of data.events) {
+        const v = event.inputs;
+        add(content,"p",[event.recorded_at,v.actor,v.action,v.owner,v.disposition,v.note].join(" · "));
+      }
+      if (row.actions.length && log.open) {
+        receipt = demo ? "simulation" : data.receipt;
+        refreshGate();
+      }
+    } catch (e) {content.textContent=e.message;}
+  };
+  if (!row.actions.length) return el;
+  if (demo) add(el,"strong",row.state === "returned" ?
+    "Step 1 · Analyst — clarify the ownership request and resubmit." :
+    "Step 2 · Supervisor — inspect the evidence, then approve or return.");
+  const form = add(el,"form","");
+  const action = add(form,"select","");
+  action.add(new Option("Choose review action",""));
+  action.required = true;
+  for (const option of row.actions) action.add(new Option(option,option));
+  const target = add(form,"select","");
+  target.hidden = true;
+  for (const name of row.assignees) target.add(new Option(name,name));
+  const revision = add(form,"select","");
+  revision.add(new Option("Keep current recommendation",""));
+  for (const choice of ["escalate","request_information",row.screening_id ? "resolved" : "close_no_action"])
+    revision.add(new Option(choice,choice));
+  const confirmLabel = add(form,"label"," I independently reviewed the source evidence, prior notes and current recommendation.");
+  const confirmBox = document.createElement("input");
+  confirmBox.type = "checkbox";
+  confirmLabel.prepend(confirmBox);
+  const hint = add(form,"p","");
+  function refreshGate() {
+    const approval = action.value === "approve";
+    target.hidden = action.value !== "assign";
+    revision.hidden = action.value !== "resubmit";
+    confirmLabel.hidden = !approval;
+    confirmBox.disabled = !receipt;
+    save.disabled = approval && (!receipt || !confirmBox.checked);
+    hint.textContent = approval ? (receipt ? (demo ? "Simulation only. No real approval will be recorded." : "Review expires after 15 minutes. Reopen evidence to renew.") :
+      "Open the evidence above before confirming approval.") : "";
+  }
+  action.onchange = () => {confirmBox.checked=false;refreshGate();};
+  confirmBox.onchange = refreshGate;
+  const note = add(form,"textarea","");
+  note.required = true;
+  note.minLength = 10;
+  note.maxLength = 2000;
+  note.placeholder = "Review note (10–2000 characters)";
+  const save = add(form,"button","Record review");
+  const error = add(form,"p","");
+  refreshGate();
+  form.oninput = () => el.dataset.dirty = "yes";
+  form.onsubmit = async event => {
+    event.preventDefault();
+    save.disabled = true;
+    try {
+      if (demo) {
+        if (action.value === "approve" && (!receipt || !confirmBox.checked)) throw Error("Review evidence first.");
+        const actor = action.value === "resubmit" ? row.owner : "supervisor";
+        const next = {resubmit:"pending",approve:"approved",return:"returned"}[action.value];
+        row.original_disposition ||= row.disposition;
+        if (action.value === "resubmit" && revision.value) row.disposition = revision.value;
+        row.history.events.push({recorded_at:"Simulation",inputs:{actor,action:action.value,
+          owner:row.owner,disposition:row.disposition,note:note.value}});
+        Object.assign(row,{state:next,note:note.value,last_actor:actor,
+          actions:next==="approved"?[]:next==="pending"?["approve","return"]:["resubmit"]});
+        const replacement = caseCard(row);
+        replacement.dataset.key = row.origin;
+        el.replaceWith(replacement);
+        if (current?.row === row) selectRecord();
+        document.getElementById("review").textContent = next==="approved" ? "Case reviews (0 pending)" : "Case reviews (1)";
+        return;
+      }
+      await requestJSON("cases",{origin:row.origin,version:row.version,action:action.value,
+        confirmed:action.value==="approve" && confirmBox.checked,
+        evidence_receipt:action.value==="approve"?receipt:null,
+        revision:action.value==="resubmit" && revision.value?revision.value:null,
+        assignee:action.value==="assign"?target.value:null,note:note.value});
+      el.remove();
+    } catch(e) {error.textContent=e.message;confirmBox.checked=false;refreshGate();}
+  };
+  return el;
+}
+
 function card(a) {
   const el = document.getElementById("card").content.firstElementChild.cloneNode(true);
-  $(el, "title").textContent = `Score ${a.alert.score} · ${a.case_id || "no case"} · ${a.transaction_id}`;
-  $(el, "txn").textContent = `${a.direction} ${money(a.amount_cents)} · ${a.counterparty} · account ${a.account} · ${a.occurred_at}`;
-  for (const r of a.alert.rules) {
-    const li = document.createElement("li");
-    li.textContent = `${r.rule} (+${r.points}): ${JSON.stringify(r.evidence)}`;
-    $(el, "rules").append(li);
-  }
-  const d = $(el, "draft");
-  if (a.draft) {
-    d.textContent = `AI draft (${a.model_version}) recommends ${a.draft.recommendation}: ${a.draft.summary}` +
-      (a.consistency_warning ? " [consistency warning]" : "");
+  const screening = Boolean(a.event_id);
+  if (screening) {
+    $(el,"title").textContent = a.kind + " review · " + a.reference;
+    $(el,"txn").textContent = "Event " + a.event_id + " · " + a.recorded_at;
+    $(el,"draft").remove();
+    const option = el.querySelector('[value="close_no_action"]');
+    option.value = "resolved";
+    option.textContent = "Resolved after review";
+    for (const line of a.evidence) {
+      const li = document.createElement("li");
+      li.textContent = line;
+      $(el,"rules").append(li);
+    }
   } else {
-    d.textContent = a.skip_reason ? `No draft: ${a.skip_reason}` : "No draft yet.";
+    const level = a.alert.score >= 80 ? "high" : "medium";
+    el.classList.add(level);
+    const badge = document.createElement("span");
+    badge.className = "risk " + level;
+    badge.textContent = (level === "high" ? "HIGH " : "MEDIUM ") + a.alert.score;
+    $(el, "title").append(badge, `${a.direction === "debit" ? "Debit" : "Credit"} ${money(a.amount_cents)} · ${a.counterparty}`);
+    const when = new Date(a.occurred_at);
+    $(el, "txn").textContent = `${a.case_id || "No case"} · account ${a.account} · ${isNaN(when) ? a.occurred_at : when.toLocaleString()} · ref ${a.transaction_id.slice(0, 8)}`;
+    for (const r of a.alert.rules) {
+      const li = document.createElement("li");
+      const linked = r.evidence.filter(e => typeof e === "string" && /^[0-9a-f-]{36}$/i.test(e)).length;
+      const note = r.evidence.find(e => typeof e === "string" && !/^[0-9a-f-]{36}$/i.test(e));
+      li.textContent = `${r.rule.replace(/_/g, " ")} (+${r.points})` + (linked ? ` · ${linked} linked transaction${linked > 1 ? "s" : ""}` : "") + (note ? ` · ${note}` : "");
+      $(el, "rules").append(li);
+    }
+    const d = $(el, "draft");
+    if (a.draft) {
+      const advisory = add(d,"details","");
+      advisory.ontoggle = () => {if (advisory.open) el.dataset.viewed = "yes";};
+      add(advisory,"summary","Optional AI draft · verify against the evidence");
+      if (a.consistency_warning) add(d,"strong","Consistency warning · check the original records.");
+      add(advisory,"p","").textContent = `AI draft (${a.model_version}) recommends ${a.draft.recommendation}: ${a.draft.summary}` +
+        (a.consistency_warning ? " [consistency warning]" : "");
+    } else {
+      d.textContent = a.skip_reason === "Local rules only" ? "Rule-based alert. No AI draft; use the suggested checks below." : (a.skip_reason ? `No AI draft: ${a.skip_reason}` : "AI draft not ready yet.");
+    }
   }
+  for (const check of a.checks) {
+    const li = document.createElement("li");
+    li.textContent = check;
+    $(el,"checks").append(li);
+  }
+  if (!demo && !window.pilotToken && !sessionInfo.supervisor && a.kind === "KYC") $(el,"checks").after(comparison(a));
+  if (!screening) $(el, "checks").after(investigationPanel(a));
   const form = el.querySelector("form");
+  form.oninput = () => el.dataset.dirty = "yes";
+  if (sessionInfo.private && sessionInfo.supervisor) {form.remove();return el;}
   const err = form.querySelector(".err");
   form.addEventListener("submit", async e => {
     e.preventDefault();
-    // Send the draft this card shows, so the audit row records what the analyst actually saw.
-    const body = {transaction_id: a.transaction_id, draft_event_id: a.draft_event_id, ...Object.fromEntries(new FormData(form))};
+    // Record the draft only if the analyst opened it.
+    const body = Object.fromEntries(new FormData(form));
+    const measurement = sessions.get((screening ? "screen:" : "aml:") + (a.event_id || a.transaction_id));
+    if (window.pilotToken && measurement) {
+      const seconds = Math.max(1, Math.round((performance.now() - measurement.start)/1000));
+      if (seconds <= 86400) Object.assign(body, {elapsed_seconds:seconds, review_mode:measurement.mode});
+    }
+    if (screening) body.source_event_id = a.event_id;
+    else Object.assign(body, {transaction_id:a.transaction_id, draft_event_id:el.dataset.viewed ? a.draft_event_id : null});
+    el.dataset.dirty = "yes";
     err.textContent = "";
     try {
-      const r = await fetch("/console/decisions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
-      if (r.ok) return el.remove();  // remove only this card, keeping unsaved text in the others
+      const r = await fetch(screening ? "/console/screening" : "/console/decisions", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+      if (r.ok) {statusLine.textContent="Recommendation saved. Review it under Case reviews.";return el.remove();}  // remove only this card, keeping unsaved text in the others
       const detail = await r.json().then(j => j.detail, () => r.statusText);
       err.textContent = `${r.status}: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`;
     } catch {
@@ -78,19 +477,311 @@ function card(a) {
   return el;
 }
 
-async function load() {
-  const q = document.getElementById("queue");
-  let alerts;
-  try {
-    const r = await fetch("/console/queue");
-    if (!r.ok) { q.textContent = `Could not load queue (${r.status}). Reload the page to retry.`; return; }
-    alerts = await r.json();
-  } catch {
-    q.textContent = "Could not reach the API. Reload the page to retry.";
+
+const aml = document.getElementById("queue"), screenQueue = document.getElementById("screening");
+const statusLine = document.getElementById("status");
+const demo = window.syntheticPreview;
+const guide = document.getElementById("guide");
+const picker = document.getElementById("record");
+const conversation = document.getElementById("conversation");
+const askForm = document.getElementById("ask");
+const input = askForm.querySelector("input");
+const timing = document.getElementById("timing");
+let records = new Map(), current = null, started, generation = 0, previousQuestion = "";
+const sessions = new Map();
+
+function selectRecord() {
+  generation++;
+  previousQuestion = "";
+  current = records.get(picker.value);
+  conversation.replaceChildren();
+  timing.textContent = "";
+  input.value = "";
+  started = performance.now();
+  const prompts = document.getElementById("prompts");
+  prompts.replaceChildren();
+  if (!current) return;
+  const {kind, row} = current;
+  if (!sessions.has(picker.value)) sessions.set(picker.value, {start:started, mode:"manual"});
+  started = sessions.get(picker.value).start;
+  const questions = kind === "aml"
+    ? ["Why was this flagged?", "90-day history", "Linked accounts", "Draft report"]
+    : kind === "screen" ? ["Explain screening", "What is missing?", "Draft report"]
+    : ["Why was this returned?", "What next?", "Draft report"];
+  if (window.pilotToken && kind === "aml") questions.push("Bank statement");
+  add(conversation, "p", kind === "aml"
+    ? money(row.amount_cents) + " " + row.direction + " · " + row.counterparty + ". Check the trigger, then compare earlier activity."
+    : row.reference + " · Review the evidence before recommending any action.");
+  for (const label of [...questions, "Open record"]) {
+    add(prompts, "button", label).onclick = () => ask(label);
+  }
+}
+
+function refreshGuide(alerts, exceptions, reviews) {
+  const next = new Map();
+  for (const [kind, rows] of [["aml", alerts], ["screen", exceptions], ["review", reviews]]) {
+    for (const row of rows) {
+      const id = String(row.origin || row.event_id || row.transaction_id);
+      const label = kind === "aml" ? "AML · " + (row.case_id || "Alert") + " · " + row.transaction_id.slice(0,8)
+        : (kind === "screen" ? row.kind : "Review") + " · " + row.reference;
+      next.set(kind + ":" + id, {kind, row, id, label});
+    }
+  }
+  const previous = picker.value;
+  if (JSON.stringify([...records]) === JSON.stringify([...next])) return;
+  records = next;
+  guide.hidden = !records.size;
+  picker.replaceChildren();
+  for (const [key, item] of records) add(picker, "option", item.label).value = key;
+  if (records.has(previous)) picker.value = previous;
+  if (JSON.stringify(current) !== JSON.stringify(records.get(picker.value))) selectRecord();
+}
+picker.onchange = selectRecord;
+
+async function explain({kind, row}, question) {
+  if (window.pilotToken && kind === "aml" && /statement/i.test(question)) {
+    const entries = await requestJSON("statements/" + encodeURIComponent(row.transaction_id));
+    if (!entries.length || entries.some(e => e.account !== row.account)) throw Error("Account mismatch");
+    return "Simulated bank statement · USD\n" + entries.map(e =>
+      [e.occurred_at, e.direction, money(e.amount_cents), e.counterparty, e.id].join(" · ")).join("\n");
+  }
+  const report = /report|draft|summar|narrative/i.test(question);
+  const prefix = report ? "DRAFT · Verify before use\n" : "";
+  if (/\b(approve|submit|close|reject|freeze|block|send|file)\b/i.test(question))
+    return "Chat is read-only. Open the record to use the human review workflow.";
+  if (/how.*work|^help|^hi\b|^hello/i.test(question))
+    return "Select an alert, screening or review above. Ask for evidence, check the draft, then open the record. An analyst recommends and an independent supervisor reviews.";
+  if (!report && !/why|flag|rule|score|alert|risk|wire|transaction|histor|days?|prior|credit|debit|deposit|amount|how much|link|network|shared|customer|account|who|party|next|check|missing|kyc|screen|evidence|return|review|what|explain/i.test(question))
+    return "I can answer questions about this record. Choose a suggested question or select another record.";
+  if (kind === "review") {
+    return prefix + row.reference + " · " + row.state + "\nAnalyst rationale: " + row.rationale +
+      (row.note ? "\nReview note: " + row.note : "") +
+      "\nOpen the case and verify the evidence. Available steps: " + (row.actions.join(", ") || "none for this role") + ".";
+  }
+  const checks = "\nSuggested checks: " + (row.checks.join(" ") || "Verify source records.");
+  if (kind === "screen") {
+    return prefix + row.kind + " · " + row.reference + " · Event " + row.event_id +
+      "\n" + row.evidence.join("\n") + checks + "\nA name match alone cannot confirm identity.";
+  }
+  const summary = [row.case_id || "AML", row.transaction_id, row.occurred_at,
+    money(row.amount_cents) + " " + row.direction + " · " + row.counterparty, "Score " + row.alert.score,
+    ...row.alert.rules.map(r => r.rule.replaceAll("_"," ") + " (+" + r.points + ") · " + r.evidence.join(", ") +
+      (r.rule === "rapid_pass_through" ? " — funds moved out soon after deposits." : ""))].join("\n");
+  const history = /histor|days?|prior|credit|debit|deposit|inflow|outflow/i.test(question);
+  const network = /link|network|shared|related/i.test(question);
+  if (!report && !history && !network && !/customer|account|who/i.test(question))
+    return summary + checks;
+  const p = row.packet || await requestJSON("investigations/" + encodeURIComponent(row.transaction_id));
+  if (p.account !== row.account) throw Error("Account mismatch");
+  const totals = "90 days before the alert · " + p.prior_count + " earlier transactions (up to 100)" +
+    "\nCredits " + money(p.credits) + " · Debits " + money(p.debits);
+  const links = Object.entries(p.shared_accounts).map(([acct, ids]) => acct + " · " + ids.join(", "));
+  const lines = [p.customer + " · " + p.account];
+  if (report) lines.push(summary);
+  if (history || report) lines.push(totals, ...p.timeline.map(t =>
+    [t.time, t.direction, money(t.amount_cents), t.party, t.id].join(" · ")));
+  if (network || report) lines.push("Other accounts with this counterparty (up to 50 prior payments)",
+    ...(links.length ? links : ["None in the available records."]));
+  lines.push(...p.warnings);
+  if (report) lines.push(checks, "Decision pending independent human review.");
+  return prefix + lines.join("\n");
+}
+
+async function ask(text) {
+  const question = text.trim();
+  if (!current || !question) return;
+  const {kind, id} = current;
+  if (/^open record$/i.test(question)) {
+    document.getElementById(kind).click();
+    const root = {aml, screen:screenQueue, review:reviewQueue}[kind];
+    const card = [...root.children].find(el => el.dataset.key === id);
+    if (card) card.scrollIntoView({block:"start"});
+    else add(conversation,"p","Record no longer visible. Refresh the queue.");
     return;
   }
-  q.replaceChildren(...alerts.map(card));
-  if (!alerts.length) q.textContent = "No alerts.";
+  input.value = "";
+  const version = generation;
+  sessions.get(picker.value).mode = "assisted";
+  add(conversation,"p",question).className = "question";
+  const reply = add(conversation,"p","Checking the record…");
+  try {
+    let answer;
+    const useModel = window.localChat && kind !== "review" &&
+      !/\b(approve|submit|close|reject|freeze|block|send|file|statement|draft|report|history|linked)\b/i.test(question);
+    if (useModel) {
+      try {
+        const data = await requestJSON("chat", {kind, id, question, previous:previousQuestion});
+        if (generation !== version) return;
+        if (data.source !== id) throw Error("Record changed");
+        previousQuestion = question;
+        answer = data.model + " · " + id + "\n" +
+          (data.facts.join("\n") || "No supporting evidence found. Check the original record.");
+      } catch (error) {
+        if (generation !== version) return;
+        if (error.status !== 503 && error.status !== 429) throw error;
+        answer = "Model unavailable · Record lookup\n" + await explain(current, question);
+      }
+    } else {
+      answer = "Record lookup\n" + await explain(current, question);
+    }
+    if (generation !== version) return;
+    reply.textContent = answer;
+    timing.textContent = "Elapsed since selection · " + ((performance.now()-started)/1000).toFixed(1) + " s";
+  } catch {
+    reply.textContent = "Evidence unavailable. Reopen the record and verify access before continuing.";
+  }
+  conversation.scrollTop = Math.max(0, reply.getBoundingClientRect().top - conversation.getBoundingClientRect().top + conversation.scrollTop);
+}
+askForm.onsubmit = event => {event.preventDefault(); ask(input.value);};
+if (window.pilotToken) {
+  const role = document.getElementById("role");
+  const generate = document.getElementById("generate");
+  const message = document.getElementById("batchStatus");
+  document.getElementById("pilot").hidden=false;
+  role.value = sessionStorage.getItem("pilotRole") || "analyst1";
+  const selected = window.pilotUser || role.value;
+  if (window.pilotUser) {
+    role.parentElement.textContent = "Signed in as " + selected;
+    document.querySelector("#pilot small").textContent = "Fictional data only · " +
+      (window.localChat ? "Local model · " + window.localChat : "Record lookup mode");
+    const logout = add(document.getElementById("pilot"), "button", "Sign out");
+    logout.onclick = async () => {
+      const response = await fetch("/logout", {method:"POST"});
+      if (response.ok || response.status === 403) location.replace("/");
+      else message.textContent = "Sign-out failed. Please retry.";
+    };
+  }
+  role.onchange = () => {
+    if (document.querySelector("[data-dirty]") && !confirm("Discard unsaved notes and switch roles?")) {
+      role.value = selected; return;
+    }
+    sessionStorage.setItem("pilotRole",role.value);
+    location.reload();
+  };
+  const issue = window.fetch.bind(window);
+  window.fetch = (url, init={}) => {
+    if (new URL(url, location.href).origin !== location.origin) throw Error("Local requests only");
+    const headers = {...init.headers,"X-Pilot-Token":window.pilotToken};
+    if (!window.pilotUser) headers["X-Pilot-Role"] = selected;
+    return issue(url, {...init, redirect:"error", headers}).then(response => {
+      if (response.status === 401 && window.pilotUser) location.replace("/");
+      return response;
+    });
+  };
+  generate.hidden = selected==="supervisor";
+  generate.onclick = async () => {
+    generate.disabled=true;
+    try {
+      await requestJSON("generate",{batch:crypto.randomUUID()});
+      message.textContent="3 transactions scored · 1 KYC case added. Queues refresh within 5 seconds.";
+    } catch(e) {message.textContent=e.message;}
+    finally {generate.disabled=false;}
+  };
+}
+const reviewQueue = document.getElementById("cases");
+for (const [id, queue] of [["aml",aml],["screen",screenQueue],["review",reviewQueue]]) {
+  document.getElementById(id).onclick = () => {
+    for (const tab of document.querySelectorAll("nav button")) tab.setAttribute("aria-pressed",String(tab.id===id));
+    for (const root of [aml,screenQueue,reviewQueue]) root.hidden = root !== queue;
+  };
+}
+
+function render(root, rows, button, label) {
+  const old = new Map([...root.children].map(el => [el.dataset.key, el]));
+  const keep = new Set();
+  for (const row of rows) {
+    const key = row.origin || row.event_id || row.transaction_id;
+    keep.add(key);
+    const prev = old.get(key);
+    const version = JSON.stringify(row);
+    if (prev && (prev.dataset.dirty || prev.querySelector("details[open]") || prev.version === version || prev.contains(document.activeElement))) continue;
+    const el = row.origin ? caseCard(row) : card(row);
+    el.dataset.key = key;
+    el.version = version;
+    if (prev) prev.replaceWith(el);
+    else if (root === aml) root.prepend(el);
+    else root.append(el);
+  }
+  for (const [key, el] of old) if (!keep.has(key) && !el.dataset.dirty) el.remove();
+  document.getElementById(button).textContent = label + " (" + rows.length + ")";
+  if (!root.children.length) root.textContent = "No pending items.";
+  else if (root.firstChild.nodeType === 3) root.firstChild.remove();
+}
+async function showControls() {
+  const panel = document.getElementById("controls");
+  panel.hidden = false;
+  const output = panel.querySelector("div");
+  try {
+    const report = demo ? {scope:"Synthetic sample · fixed values",submitted:1,aml:0,screening:1,returned:1,
+      signed_off:0,pending:1,pending_over_24h:0,signoff_exceptions:0} : await requestJSON("control-report");
+    output.replaceChildren();
+    add(output,"p",report.scope);
+    if (report.preparation) {
+      add(output,"p","Training only · Time from first selection to submission includes idle time. Groups reflect chat use.");
+      for (const [mode, stats] of Object.entries(report.preparation))
+        add(output,"p",mode + " · " + stats.samples + " samples · Median " + (stats.median_seconds ?? "—") + " s");
+    }
+    if (report.generated_at) add(output,"p",report.period_start + " to " + report.generated_at);
+    for (const [name, key] of [["AML submissions","aml"],["Screening submissions","screening"],
+        ["Pending","pending"],["Pending over 24 hours","pending_over_24h"],["Returned at least once","returned"],
+        ["Signed off","signed_off"],["Sign-offs with missing proof or separation issues","signoff_exceptions"]])
+      add(output,"p",name + " · " + report[key]);
+    const download = add(output,"button","Download JSON");
+    download.onclick = () => {
+      const link = document.createElement("a");
+      link.download = "review-controls.json";
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(report,null,2)], {type:"application/json"}));
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    };
+  } catch {output.textContent = "Report unavailable. Reopen to retry.";}
+}
+let sessionInfo = demo ? {supervisor:true,private:false} : null;
+let lastMetrics = 0;
+async function load() {
+  try {
+    sessionInfo ||= await requestJSON("session");
+    if (sessionInfo.supervisor && Date.now()-lastMetrics>60000) {
+      const area = document.getElementById("metrics");
+      area.hidden=false;
+      const panel = document.getElementById("controls");
+      panel.hidden = false;
+      panel.ontoggle = () => { if (panel.open) showControls(); };
+      if (panel.open) showControls();
+      try {
+        const data = demo ? {submitted:1,approved:0,returned:1,median_minutes:null} : await requestJSON("metrics");
+        const minutes = data.median_minutes == null ? "Pending" : Math.round(data.median_minutes) + " min";
+        area.textContent = (demo ? "Example cohort" : "Submitted in last 30 days") + " · " + data.submitted +
+          " submitted · " + data.approved + " signed off · " + data.returned + " returned at least once · Median to sign-off " + minutes;
+        const signals = demo ? [] : await requestJSON("incidents");
+        document.getElementById("incident").textContent = signals.length
+          ? "Review activity in the last 5 minutes · " + signals.map(s => s.kind + " (" + s.count + ")").join(" · ") : "";
+        lastMetrics = Date.now();
+      } catch {area.textContent = "Metrics unavailable.";}
+    }
+    const [alerts, exceptions, reviews] = demo || await Promise.all(["queue","screening","cases"].map(async path => {
+      const response = await fetch("/console/" + path, {cache:"no-store", signal:AbortSignal.timeout(10000)});
+      if (!response.ok) throw Error();
+      return response.json();
+    }));
+    refreshGuide(alerts, exceptions, reviews);
+    render(aml, [...alerts].reverse().sort((x, y) => y.alert.score - x.alert.score), "aml", "Alert queue");
+    if (!demo) fetch("/console/backlog", {cache:"no-store"}).then(r => r.ok ? r.json() : null).then(b => {
+      if (!b) return;
+      document.getElementById("backlog").textContent = b.aml.hidden
+        ? `Showing ${b.aml.shown} of ${b.aml.pending} pending alerts, ${b.aml.hidden} more not shown.`
+        : `${b.aml.pending} pending alert${b.aml.pending === 1 ? "" : "s"}.`;
+    }).catch(() => {});
+    render(reviewQueue, reviews, "review", "Case reviews");
+    render(screenQueue, exceptions, "screen", "KYC & payments");
+    statusLine.textContent = demo ? "Synthetic simulation · Open Case reviews to try both roles. Reload to reset. No data is saved." : "Updated " + new Date().toLocaleTimeString();
+    if (demo) document.querySelectorAll("#queue form, #screening form").forEach(form => form.remove());
+  } catch {
+    refreshGuide([], [], []);
+    statusLine.textContent = "Refresh failed. Displayed evidence may be stale. Retrying…";
+  } finally {
+    if (!demo) setTimeout(load, 5000);
+  }
 }
 load();
 </script>
