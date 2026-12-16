@@ -85,6 +85,13 @@
   #notice {background:#fdf0ee;border:1px solid #efc5bf;border-radius:9px;padding:9px 14px;margin:14px 0;font-size:14px}
   #backlog:not(:empty) {font-weight:600}
   .why {color:#4b6170;font-size:14px}
+  .alert.focused {outline:3px solid #1b6fd1;outline-offset:2px}
+  .alert.screen {border-left:6px solid #5b4bb3}
+  .risk.kyc {background:#5b4bb3}
+  .counter {display:block;font-size:13px;color:#4b6170;margin:-2px 0 6px}
+  .counter.ok {color:#086854}
+  #keys {font-size:13px;color:#4b6170;margin:6px 0}
+  kbd {background:white;border:1px solid #adbdca;border-bottom-width:2px;border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace}
 </style>
 </head>
 <body>
@@ -109,6 +116,7 @@
 <nav><button aria-pressed="true" id="aml">Alert queue</button> <button id="screen">KYC &amp; payments</button> <button id="review">Case reviews</button></nav>
 <p class="meta"><span id="backlog"></span> Highest risk first, oldest first within the same score. Refreshes every 5 seconds. Cards you are editing stay in place until submitted or reloaded.</p>
 <p class="meta">Synthetic data. AI drafts are advisory and require human review. Recommendations are immutable. Case reviews shows the oldest 100 awaiting independent sign-off.</p>
+<p id="keys"><kbd>J</kbd>/<kbd>K</kbd> next / previous alert · <kbd>O</kbd> open investigation · <kbd>D</kbd> go to decision · <kbd>/</kbd> ask the assistant · <kbd>Esc</kbd> leave a field</p>
 <div id="incident" class="err" role="status"></div><div id="metrics" hidden></div>
 <details id="controls" hidden><summary>Supervisor report · 30-day submission cohort</summary><div></div></details><div id="queue"></div><div id="screening" hidden></div><div id="cases" hidden></div>
 <template id="card">
@@ -401,15 +409,20 @@ function card(a) {
   const el = document.getElementById("card").content.firstElementChild.cloneNode(true);
   const screening = Boolean(a.event_id);
   if (screening) {
-    $(el,"title").textContent = a.kind + " review · " + a.reference;
-    $(el,"txn").textContent = "Event " + a.event_id + " · " + a.recorded_at;
+    el.classList.add("screen");
+    const kind = document.createElement("span");
+    kind.className = "risk kyc";
+    kind.textContent = a.kind.toUpperCase();
+    $(el,"title").append(kind, a.kind === "KYC" ? "Onboarding exception · " : "Payment screening · ", a.reference.slice(0, 8));
+    const recorded = new Date(a.recorded_at);
+    $(el,"txn").textContent = (isNaN(recorded) ? a.recorded_at : recorded.toLocaleString()) + " · event " + a.event_id.slice(0, 8);
     $(el,"draft").remove();
     const option = el.querySelector('[value="close_no_action"]');
     option.value = "resolved";
     option.textContent = "Resolved after review";
     for (const line of a.evidence) {
       const li = document.createElement("li");
-      li.textContent = line;
+      li.textContent = line.replace(/snapshot ([0-9a-f]{8})[0-9a-f]{56}/g, "list snapshot $1…");
       $(el,"rules").append(li);
     }
   } else {
@@ -449,6 +462,22 @@ function card(a) {
   if (!screening) $(el, "checks").after(investigationPanel(a));
   const form = el.querySelector("form");
   form.oninput = () => el.dataset.dirty = "yes";
+  {
+    const box = form.querySelector("textarea"), choice = form.querySelector("select"), save = form.querySelector("button");
+    const note = document.createElement("span");
+    note.className = "counter";
+    box.after(note);
+    const check = () => {
+      const n = box.value.trim().length, ok = n >= 10 && Boolean(choice.value);
+      note.textContent = n < 10 ? `${n}/10 minimum · say what you checked and why you reached this decision`
+                                : `${n}/2000 · ${choice.value ? "ready to record" : "choose a decision above"}`;
+      note.classList.toggle("ok", ok);
+      save.disabled = !ok;
+    };
+    form.addEventListener("input", check);
+    form.addEventListener("change", check);
+    check();
+  }
   if (sessionInfo.private && sessionInfo.supervisor) {form.remove();return el;}
   const err = form.querySelector(".err");
   form.addEventListener("submit", async e => {
@@ -769,8 +798,8 @@ async function load() {
     if (!demo) fetch("/console/backlog", {cache:"no-store"}).then(r => r.ok ? r.json() : null).then(b => {
       if (!b) return;
       document.getElementById("backlog").textContent = b.aml.hidden
-        ? `Showing ${b.aml.shown} of ${b.aml.pending} pending alerts, ${b.aml.hidden} more not shown.`
-        : `${b.aml.pending} pending alert${b.aml.pending === 1 ? "" : "s"}.`;
+        ? `Showing ${b.aml.shown} of ${b.aml.pending} pending AML alerts, ${b.aml.hidden} more not shown.`
+        : `${b.aml.pending} pending AML alert${b.aml.pending === 1 ? "" : "s"}.`;
     }).catch(() => {});
     render(reviewQueue, reviews, "review", "Case reviews");
     render(screenQueue, exceptions, "screen", "KYC & payments");
@@ -783,6 +812,32 @@ async function load() {
     if (!demo) setTimeout(load, 5000);
   }
 }
+let focusAt = -1;
+function visibleCards() {
+  const pane = [aml, screenQueue, document.getElementById("cases")].find(node => node && !node.hidden && node.offsetParent !== null);
+  return pane ? [...pane.querySelectorAll(".alert")] : [];
+}
+function focusCard(delta) {
+  const cards = visibleCards();
+  if (!cards.length) return;
+  document.querySelectorAll(".alert.focused").forEach(node => node.classList.remove("focused"));
+  focusAt = Math.min(cards.length - 1, Math.max(0, (focusAt < 0 && delta > 0 ? -1 : focusAt) + delta));
+  cards[focusAt].classList.add("focused");
+  cards[focusAt].scrollIntoView({block: "center", behavior: "smooth"});
+}
+document.addEventListener("keydown", event => {
+  const tag = event.target.tagName;
+  if (event.key === "Escape" && /INPUT|TEXTAREA|SELECT/.test(tag)) return event.target.blur();
+  if (event.ctrlKey || event.metaKey || event.altKey || /INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY/.test(tag)) return;
+  const key = event.key.toLowerCase(), card = document.querySelector(".alert.focused");
+  if (key === "j") focusCard(1);
+  else if (key === "k") focusCard(-1);
+  else if (key === "o" && card) {const panel = card.querySelector("details"); if (panel) panel.open = !panel.open;}
+  else if (key === "d" && card) card.querySelector("select[name=disposition]")?.focus();
+  else if (key === "/") input.focus();
+  else return;
+  event.preventDefault();
+});
 load();
 </script>
 </body>
