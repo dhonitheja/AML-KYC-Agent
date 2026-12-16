@@ -50,3 +50,25 @@ def test_demo_accounts_by_default_and_load_accounts_scoped_to_the_run():
     assert event(run, 7, now)["account"] == "DEMO-007"
     assert event(run, 7, now, accounts=100)["account"].startswith(f"LOAD-{str(run)[:8]}-")  # 100 is not demo mode
     assert event(run, 7, now, accounts=100)["account"] != event(other, 7, now, accounts=100)["account"]
+
+
+def test_structuring_near_reporting_threshold_alerts():
+    from rules import assess
+    history = []
+    results = []
+    for i, cents in enumerate([920_000, 950_000, 985_000]):   # different amounts: repeated_amount stays silent
+        row = dict(id=str(i), account="A", counterparty=f"P{i}", amount_cents=cents, direction="credit",
+                   channel="ACH", occurred_at="2026-01-01T00:00:00+00:00", case_id="c", run_id="r")
+        results.append(assess(row, 1, i + 1, history))
+        history.append(row)
+    assert [r["alert"] for r in results] == [False, False, True]
+    assert [h["rule"] for h in results[2]["rules"]] == ["structuring_near_threshold"]
+    assert results[2]["rules"][0]["evidence"] == ["0", "1", "2"]
+
+
+def test_amounts_outside_band_do_not_count_as_structuring():
+    from rules import assess
+    history = [dict(id=str(i), account="A", counterparty="P", amount_cents=c, direction="credit", channel="ACH",
+                    occurred_at="t") for i, c in enumerate([500_000, 1_000_000, 899_999])]
+    row = dict(history[0], id="9", amount_cents=950_000, case_id="c", run_id="r")
+    assert not [h for h in assess(row, 1, 1, history)["rules"] if h["rule"] == "structuring_near_threshold"]

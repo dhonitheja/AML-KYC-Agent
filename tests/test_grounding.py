@@ -338,3 +338,11 @@ def test_consistency_no_warning_cases():
     clean = ev(rules=[("large_cash_activity", 25)])
     clean["screenings"] = [dict(name="Juniper Orchard Services", snapshot="ab" * 32, threshold=88, hits=[])]
     assert consistency(draft(recommendation="no_further_action_suggested"), clean) is None
+
+
+def test_consistency_uses_total_score_not_single_rule():
+    """Two sub-60 rules can still make an alert; "no further action" on it must carry a warning."""
+    d = draft(recommendation="no_further_action_suggested")
+    evidence = ev(rules=[("large_single_transfer", 35), ("repeated_amount", 30)])
+    assert evidence["score"] == 65 and consistency(d, evidence)
+    assert consistency(d, ev(rules=[("large_single_transfer", 35), ("hour_velocity", 20)])) is None

@@ -26,6 +26,10 @@ def assess(row, minute_count, hour_count, history):
     parties = {x["counterparty"] for x in credits}
     if debit and len(parties) >= 4:
         hit("multiple_credit_sources", 30, [x["id"] for x in credits] + [row["id"]])
+    # Structuring: three or more same-direction amounts just under the $10,000 reporting line (history is a window).
+    near = [x for x in history if x["direction"] == row["direction"] and 900_000 <= x["amount_cents"] < 1_000_000]
+    if 900_000 <= amount < 1_000_000 and len(near) >= 2:
+        hit("structuring_near_threshold", 60, [x["id"] for x in near[-2:]] + [row["id"]])
     score = min(100, sum(h["points"] for h in hits))
     return dict(transaction_id=row["id"], case_id=row["case_id"], run_id=row["run_id"],
                 version="v1", score=score, alert=score >= 60, rules=hits)

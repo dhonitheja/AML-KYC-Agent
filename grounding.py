@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from watchlist import normalize
 
 CHECKS = ["amounts", "counterparties", "rules", "sanctions"]
+ALERT_SCORE = 60  # an alert is a total score of 60 or more, however many rules contributed
 RECOMMENDATIONS = ("escalate_for_review", "no_further_action_suggested")
 MONEY = re.compile(r"\$\s?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?(?!\w|[.,]\d)")
 MONEY_START = re.compile(r"\$\s*\d")  # wider than MONEY, so "$  100" counts as malformed, not unchecked
@@ -85,8 +86,9 @@ def check_grounding(draft, evidence):
 def consistency(draft, evidence):
     if draft.recommendation != "no_further_action_suggested":
         return None
-    if any(r["points"] >= 60 for r in evidence.get("rules", [])):
-        return "no_further_action_suggested despite a rule scoring 60 or more points"
+    if (evidence.get("score", 0) >= ALERT_SCORE
+            or any(r["points"] >= ALERT_SCORE for r in evidence.get("rules", []))):
+        return "no_further_action_suggested despite an alert score of 60 or more points"
     if any(s["hits"] for s in evidence.get("screenings", [])):
         return "no_further_action_suggested despite a screening hit"
     return None

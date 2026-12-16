@@ -1,4 +1,4 @@
-"""Model providers (offline stub default, local Ollama and Anthropic opt-in) and the bounded retry loop (CS-009)."""
+"""Model providers (offline stub default, local Ollama, Bedrock and Anthropic opt-in)."""
 import http.client
 import json
 import random
@@ -79,7 +79,7 @@ class StubLLM:
             summary += UNGROUNDED
         covered = {i for f in findings for i in f["cited_transaction_ids"]}
         findings[0]["cited_transaction_ids"] = sorted(set(findings[0]["cited_transaction_ids"]) | (set(ids) - covered))
-        escalate = hit or any(r["points"] >= 60 for r in rules)
+        escalate = hit or evidence["score"] >= 60 or any(r["points"] >= 60 for r in rules)
         draft = dict(summary=summary, cited_transaction_ids=ids, findings=findings,
                      recommendation="escalate_for_review" if escalate else "no_further_action_suggested")
         return json.dumps(draft), "stub-v1"
@@ -119,6 +119,70 @@ def _anthropic_retryable(exc):
         status = getattr(exc, "status_code", None)
         return isinstance(status, int) and (status == 429 or status >= 500)
     return True  # APITimeoutError, APIConnectionError, unknown: bounded by max_attempts
+
+
+BEDROCK_MAX_TOKENS = 4096
+BEDROCK_TEMPERATURE = 0
+
+
+class BedrockLLM:
+    """AWS Bedrock Converse API client using the ambient IAM credential chain.
+
+    No AWS keys are accepted from application configuration. In production the
+    investigator should receive an ECS task role, EKS IRSA role, or EC2 instance
+    profile, and access Bedrock through a VPC endpoint.
+    """
+
+    def __init__(self, region, model, timeout, guardrail_id=None, guardrail_version=None, client=None):
+        self.region = region
+        self.model = model
+        self.timeout = timeout
+        self.guardrail_id = guardrail_id
+        self.guardrail_version = guardrail_version
+        if client is None:
+            try:
+                import boto3
+                from botocore.config import Config as BotoConfig
+            except ImportError:
+                raise SystemExit("boto3 is required for Bedrock mode") from None
+            client = boto3.client(
+                "bedrock-runtime", region_name=region,
+                config=BotoConfig(connect_timeout=timeout, read_timeout=timeout, retries={"max_attempts": 0}),
+            )
+        self.client = client
+
+    def params(self):
+        return {"max_tokens": BEDROCK_MAX_TOKENS, "temperature": BEDROCK_TEMPERATURE,
+                "region": self.region, **({"guardrail": self.guardrail_id} if self.guardrail_id else {})}
+
+    def complete(self, system, user):
+        kwargs = {
+            "modelId": self.model,
+            "system": [{"text": system}],
+            "messages": [{"role": "user", "content": [{"text": user}]}],
+            "inferenceConfig": {"maxTokens": BEDROCK_MAX_TOKENS, "temperature": BEDROCK_TEMPERATURE},
+        }
+        if self.guardrail_id:
+            kwargs["guardrailConfig"] = {"guardrailIdentifier": self.guardrail_id,
+                                          "guardrailVersion": self.guardrail_version or "DRAFT"}
+        try:
+            response = self.client.converse(**kwargs)
+        except Exception as exc:
+            status = getattr(exc, "response", {}).get("ResponseMetadata", {}).get("HTTPStatusCode")
+            code = getattr(exc, "response", {}).get("Error", {}).get("Code")
+            tag = code if isinstance(code, str) else type(exc).__name__
+            if isinstance(status, int):
+                tag += f":{status}"
+            raise ModelError(tag, isinstance(status, int) and (status == 429 or status >= 500)
+                             or tag in {"ThrottlingException", "ServiceUnavailableException", "TimeoutError"}) from None
+        stop = response.get("stopReason")
+        if stop in ("max_tokens", "content_filtered", "guardrail_intervened"):
+            raise ModelError(f"stop_reason:{stop}", False)
+        blocks = response.get("output", {}).get("message", {}).get("content", [])
+        text = "".join(block.get("text", "") for block in blocks if isinstance(block, dict))
+        if not text:
+            raise ModelError("validation", True)
+        return text, self.model
 
 
 LOCAL_TEMPERATURE = 0
