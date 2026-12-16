@@ -79,3 +79,13 @@ def test_queue_ranks_by_score_and_reports_backlog(env):
             db.execute("INSERT INTO items VALUES (?,?,?,?,?)", (f"x{i}", "aml", json.dumps(dict(transaction_id=f"x{i}", alert=dict(score=60))), None, "[]"))
     assert c.get("/console/backlog").json()["aml"] == dict(pending=124, shown=100, hidden=24)
     assert len(c.get("/console/queue").json()) == 100
+
+
+def test_lockout_flood_does_not_grow_audit_log(env):
+    app, _, path = env
+    c = TestClient(app)
+    for i in range(200):
+        c.post("/login", headers={"x-pilot-login": "1"}, json={"name": "analyst2", "password": "bad%d" % i})
+    with sqlite3.connect(path) as db:
+        events = [a for _, a in db.execute("SELECT actor,action FROM access_log WHERE actor='analyst2'")]
+    assert events.count("login.fail") == 5 and events.count("login.locked") == 1

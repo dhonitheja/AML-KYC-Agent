@@ -48,6 +48,7 @@ class Access:
             raise ValueError("Invalid training directory")
         self.sessions = {}
         self.failures = {}
+        self.lock_logged = set()  # one audit row per lockout, not one per blocked attempt
         self.lock = threading.Lock()
 
     def identity(self, request):
@@ -73,8 +74,11 @@ class Access:
                 recent = [t for t in self.failures.get(bucket, []) if now-t < 60]
                 self.failures[bucket] = recent
                 if len(recent) >= 5:
-                    self.audit(bucket, "login.locked")
+                    if bucket not in self.lock_logged:
+                        self.audit(bucket, "login.locked")
+                        self.lock_logged.add(bucket)
                     raise HTTPException(429)
+                self.lock_logged.discard(bucket)
                 salt, expected = self.accounts.get(name, self.accounts["analyst1"])
                 if not secrets.compare_digest(digest(password, salt), expected) or name not in self.accounts:
                     recent.append(now)
